@@ -2,7 +2,7 @@
 /* 공통 뼈대 */
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none}
 em{font-style:normal}q{quotes:none}s{text-decoration:none}
 body{margin:0;display:flex;flex-direction:column;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f)}
 button,input{font:inherit;color:inherit}
@@ -138,3 +138,18 @@ fieldset input{margin-top:5px}
 #ds h3{margin:22px 0 4px;font-size:15px;font-weight:800}
 #ds .li{display:block;width:100%;text-align:start;font-weight:600;border-radius:14px;padding:0 14px;margin-top:8px;background:var(--soft);min-height:48px}
 @media(min-width:640px) and (min-height:520px){.p{grid-template-areas:"n n" "m a";grid-template-rows:auto minmax(0,1fr)}.nb{grid-area:n}.bn{margin:12px 0 0}}
+
+/* 당겨서 새로고침 */
+#mid{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
+.p,.m,.a{overscroll-behavior-y:contain}
+#pull{position:absolute;top:-50px;left:50%;z-index:4;width:42px;height:42px;border-radius:50%;background:#fff;color:var(--d);display:grid;place-items:center;box-shadow:0 4px 14px #0003;transform:translate(-50%,0);opacity:0;pointer-events:none}
+#pull.slide{transition:transform .2s,opacity .2s}
+#pull.spin svg{animation:sp .8s linear infinite}@keyframes sp{to{rotate:360deg}}
+/* 내 일정과 다른 사람 일정 */
+.sh{display:flex;align-items:center;gap:6px;margin:4px 0 0;padding:0 2px;font-size:15px;font-weight:800;color:var(--d)}
+.oh{width:100%;margin-top:16px;padding-top:6px;color:var(--sub);border-top:1px solid var(--line)}.oh svg{margin-inline-start:auto}
+.ow{border-top:1px solid var(--line);padding-top:14px}
+.e.ot{background:var(--soft);color:#3d4250;padding-block:10px}.e.ot>span{font-size:16px}.e.ot time s+s,.e.ot small{color:var(--sub);opacity:1}
+.e .wh{font-weight:700}
+.g i .f{background:var(--sub)!important;opacity:.35}
+@media(prefers-reduced-motion:reduce){#pull.spin svg{animation:none}}

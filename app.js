@@ -1,10 +1,11 @@
 "use strict";
 {
 const $ = i => document.getElementById(i), D = 864e5, H = 36e5, URL_ = window.CAL_URL || "";
+// two: 내 일정과 다른 사람 일정을 나눠 부르고 나눠 보여 준다
 // 캘린더를 더할 때는 아래 목록에 한 줄만 넣으면 버튼, 화면, 스와이프가 함께 늘어난다 (k 고유 이름, n 버튼 글자, src 원래 캘린더, p 색). 연결 프로그램의 SRC에도 한 줄.
 const PV = ["--k", "--t", "--d", "--w", "--onk", "--m"];   // 색 순서: 진한 색, 카드, 글씨, 바탕, 진한 색 위 글씨, 달력 표시
 const V = [
-  {k: "tmck", n: "TMCK", src: "네이버웍스", p: ["#e81933", "#ffe0e3", "#8f0f20", "#fdf0f1", "#ffffff", "#e81933"]},
+  {k: "tmck", n: "TMCK", src: "네이버웍스", two: 1, p: ["#e81933", "#ffe0e3", "#8f0f20", "#fdf0f1", "#ffffff", "#e81933"]},
   {k: "me", n: "개인", src: "구글 캘린더", p: ["#f58220", "#ffe6cf", "#7a3b00", "#fef4ea", "#2e1500", "#e06a00"]},
   {k: "moh", n: "스튜디오 모흐", src: "구글 캘린더", p: ["#ffcf24", "#fff1b8", "#5f4700", "#fffae8", "#3a2c00", "#d19c00"]}];
 // 밴쿠버가 있는 BC주는 2026년 11월부터 1년 내내 UTC-7. 그 전은 여름 시간만 따로 본다
@@ -15,7 +16,7 @@ const ls = {get(k) { try { return JSON.parse(localStorage.getItem("cal." + k)); 
 const ss = {get(k) { try { return sessionStorage.getItem("cal." + k); } catch (e) { return null; } }, set(k, v) { try { v === null ? sessionStorage.removeItem("cal." + k) : sessionStorage.setItem("cal." + k, v); } catch (e) {} }};
 
 /* ---------- 날짜와 시각 ---------- */
-let S = {mode: ls.get("mode") === "grid" ? "grid" : "list", full: 0, ad: 0, tz: ls.get("tz") || (new Date().getTimezoneOffset() > 300 ? "van" : "kst"), v: 0, sel: 0, m: 0};
+let S = {mode: ls.get("mode") === "grid" ? "grid" : "list", full: 0, ad: 0, shutO: ls.get("shutO") ? 1 : 0, tz: ls.get("tz") || (new Date().getTimezoneOffset() > 300 ? "van" : "kst"), v: 0, sel: 0, m: 0};
 if (!Z[S.tz]) S.tz = "kst";
 const off = (u, z = S.tz) => Z[z].o(u) * H, loc = (u, z) => u + off(u, z), dayOf = (u, z) => Math.floor(loc(u, z) / D);
 const real = w => { const u = w - off(w); return w - off(u); };   // 화면에 적힌 시각 → 실제 시각
@@ -47,34 +48,50 @@ async function api(q) {
 
 /* ---------- 일정 보관 ---------- */
 let C = {}, uid = 0;
-const reset = () => { C = {}; V.forEach(v => C[v.k] = {m: {}, cals: [], warn: [], err: "", on: {}}); };
+const reset = () => { C = {}; V.forEach(v => C[v.k] = {m: {}, cals: [], warn: [], wp: {}, err: "", on: {}}); };
 reset();
 const first = e => e.all ? e.d : dayOf(e.s), last = e => e.all ? e.d2 : dayOf(Math.max(e.s, e.e - 1));
 const got = (k, m) => C[k].m[m], evs = (k, m) => (got(k, m) || {ev: []}).ev;
-async function load(k, m) {
-  const c = C[k]; if (c.on[m]) return c.on[m];
-  const {s, n} = span(m);
-  return c.on[m] = (async () => {
-    status();
+// 나눠 부른 조각(A: 내 일정, B0·B1: 다른 사람 일정)을 하나로 모은다. 같은 회의가 여러 사람 캘린더에 있으면 하나만 남기고 누구 것인지 w에 적는다
+const same = e => e.id + "|" + (e.all ? e.d : e.s);
+function blend(g) {
+  const M = new Map();
+  for (const q of ["A", "B0", "B1"]) for (const e of (g.p[q] || []).slice().sort((a, b) => (a.x | 0) - (b.x | 0))) { const f = M.get(same(e)); if (f) { if (!f.w.includes(e.cal)) f.w.push(e.cal); if (e.mine) f.mine = 1; } else { e.w = [e.cal]; M.set(same(e), e); } }
+  g.ev = [...M.values()];
+}
+const part = (m, d) => d < span(m).s + 30 ? "B0" : "B1";   // 그 날짜의 다른 사람 일정이 들어 있는 조각
+// lite: 앞뒤 달을 미리 부를 때 내 일정만. fresh: 당겨서 새로고침
+function load(k, m, {lite, fresh} = {}) {
+  const c = C[k], v = V.find(x => x.k === k); if (c.on[m]) return c.on[m];
+  const {s, n} = span(m), a = s - 1, z = s + n + 1; let bad = "";
+  const get = async (q, f, t) => {
     try {
-      const r = await api({a: "list", c: k, from: (s - 1) * D, to: (s + n + 1) * D});
-      if (C[k] !== c) return;
-      r.ev.forEach(e => e.u = ++uid); c.m[m] = {ev: r.ev, at: Date.now()}; c.cals = r.cals; c.warn = r.warn; c.err = ""; keep();
-    } catch (e) { if (C[k] !== c) return; c.err = e.message; }
-    finally { delete c.on[m]; if (C[k] === c && !document.body.classList.contains("shut")) { draw(); status(); } }
-  })();
+      const r = await api({a: "list", c: k, from: f * D, to: t * D, ...(v.two && {part: q === "A" ? 1 : 2}), ...(fresh && {fresh: 1})}); if (C[k] !== c) return;
+      const g = c.m[m] || (c.m[m] = {ev: [], at: 0}); r.ev.forEach(e => e.u = ++uid); if (v.two) { g.p = g.p || {}; g.p[q] = r.ev; blend(g); } else g.ev = r.ev;
+      c.cals = r.cals; c.wp[q] = r.warn; c.warn = [...new Set(Object.values(c.wp).flat())];
+    } catch (e) { if (!/^works/.test(bad)) bad = e.message; }
+    if (C[k] === c) { if (!bad) c.err = ""; if (!document.body.classList.contains("shut")) draw(); }
+  };
+  const done = () => { if (C[k] !== c) return; c.err = bad; const g = c.m[m]; if (g && !bad) { g.at = Date.now(); g.old = 0; g.lite = lite ? 1 : 0; } if (g) keep(); };
+  const cut = Math.min(z, a + 31), B = [["B0", a, cut], ["B1", cut, z]].filter(x => x[2] > x[1]); if (part(m, S.sel) === "B1") B.reverse();
+  // 내 일정과 고른 날짜가 든 조각을 먼저 함께 부르고, 나머지 날짜는 뒤에서 이어 부른다
+  const one = (!v.two ? get("", a, z) : lite ? get("A", a, z) : Promise.all([get("A", a, z), get(...B[0])])).then(done);
+  c.on[m] = one; status();
+  c.bg = one.then(async () => { if (v.two && !lite && B[1] && !bad && C[k] === c) { await get(...B[1]); done(); } }).finally(() => { delete c.on[m]; if (C[k] === c && !document.body.classList.contains("shut")) { draw(); status(); } });
+  return one;
 }
 // 지금 보는 달은 세 캘린더 모두, 앞뒤 달은 보고 있는 캘린더만 미리 부른다
 async function refresh(old = 0) {
-  const v = V[S.v].k, late = (k, m) => !got(k, m) || got(k, m).old || Date.now() - got(k, m).at > old, M = [...new Set([S.m, mon(S.sel)])];
+  const v = V[S.v].k, c = C[v], late = (k, m) => { const g = got(k, m); return !g || g.old || g.lite || Date.now() - g.at > old; }, M = [...new Set([S.m, mon(S.sel)])];
   await Promise.all(V.slice().sort((a, b) => (b.k === v) - (a.k === v)).flatMap(x => M.filter(m => late(x.k, m)).map(m => load(x.k, m))));
-  if (!C[v].err) for (const m of [S.m + 1, S.m - 1]) { const g = got(v, m); if (!g || g.old || Date.now() - g.at > 3e5) load(v, m); }
+  await c.bg; if (C[v] !== c || c.err) return;
+  for (const m of [S.m + 1, S.m - 1]) { const g = got(v, m); if (!g || g.old || Date.now() - g.at > 3e5) await load(v, m, {lite: 1}); }
 }
-let kt; function keep() { if (DEMO) return; clearTimeout(kt); kt = setTimeout(async () => { if (!KEY) return; const o = {}; V.forEach(v => { const c = C[v.k], m = {}; [S.m, mon(today()), mon(today()) + 1].forEach(i => { if (c.m[i]) m[i] = c.m[i]; }); o[v.k] = {m, cals: c.cals}; }); const k = KEY, b = await Vault.keep(k, o); if (KEY === k) ls.set("cache", b); }, 1500); }
-async function warm() { const b = ls.get("cache"), o = b && await Vault.kept(KEY, b); if (o) V.forEach(v => { if (o[v.k]) { C[v.k].m = o[v.k].m; C[v.k].cals = o[v.k].cals; for (const i in C[v.k].m) C[v.k].m[i].ev.forEach(e => e.u = ++uid); } }); }
+let kt; function keep() { if (DEMO) return; clearTimeout(kt); kt = setTimeout(async () => { if (!KEY) return; const o = {}; V.forEach(v => { const c = C[v.k], m = {}; [S.m, mon(today()), mon(today()) + 1].forEach(i => { const g = c.m[i]; if (g) m[i] = g.p ? {p: g.p, at: g.at, lite: g.lite} : {ev: g.ev, at: g.at}; }); o[v.k] = {m, cals: c.cals}; }); const k = KEY, b = await Vault.keep(k, o); if (KEY === k) ls.set("cache", b); }, 1500); }
+async function warm() { const b = ls.get("cache"), o = b && await Vault.kept(KEY, b); if (o) V.forEach(v => { if (!o[v.k]) return; const c = C[v.k]; c.cals = o[v.k].cals; for (const i in o[v.k].m) { const g = o[v.k].m[i]; if (!g.p !== !v.two) continue; if (g.p) blend(g); g.ev.forEach(e => e.u = ++uid); c.m[i] = g; } }); }
 function status() {
   const c = C[V[S.v].k], g = got(V[S.v].k, S.m); let t;
-  if (DEMO) t = "예시 일정이에요"; else if (Object.keys(c.on).includes(String(S.m))) t = "불러오는 중"; else if (g && (c.err || g.old || Date.now() - g.at > 6e5)) t = aps(g.at) + " 기준"; else t = g ? "방금 불러옴" : "";
+  if (DEMO) t = "예시 일정이에요"; else if (Object.keys(c.on).includes(String(S.m))) t = "불러오는 중"; else if (g && (c.err || g.old || Date.now() - g.at > 6e5)) t = g.at ? aps(g.at) + " 기준" : ""; else t = g ? "방금 불러옴" : "";
   $("st").textContent = t;
 }
 
@@ -83,9 +100,10 @@ const LK = '<svg class="lk" viewBox="0 0 16 16" aria-label="비공개"><path d="
 const IC = {list: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h3M1 8h3M1 13h3M7 3h8M7 8h8M7 13h8" stroke="currentColor" stroke-width="2" fill="none"/></svg>', grid: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1.5h14M1 14.5h14" stroke="currentColor" stroke-width="1.6"/><path d="M2 4h6v5H2zM9.5 6H14v6H9.5z" fill="currentColor"/></svg>'};
 const AR = d => `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${d < 0 ? "M12.5 4 6.5 10l6 6" : "M7.5 4l6 6-6 6"}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const name = e => (e.x ? LK : "") + esc(e.t);
-const row = e => {
-  const t = u => `<s>${ap(u).map(x => `<em>${x}</em>`).join("")}</s>`, far = first(e) !== last(e), sub = [far && md(first(e)) + " ~ " + md(last(e)), e.p].filter(Boolean).join(", ");
-  return `<button class="e ${e.x ? "pv" : ""}" type="button" data-e="${e.u}" id="e-${e.u}"><time>${e.all ? "<q>종일</q>" : t(e.s) + t(e.e)}</time><i></i><span>${name(e)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
+const who = (e, k) => (e.w || [e.cal]).map(i => (C[k].cals.find(c => c.id === i) || {}).n).filter(Boolean);
+const row = (e, k) => {
+  const t = u => `<s>${ap(u).map(x => `<em>${x}</em>`).join("")}</s>`, far = first(e) !== last(e), sub = [far && md(first(e)) + " ~ " + md(last(e)), e.p].filter(Boolean).join(", "), W = k ? who(e, k) : [];
+  return `<button class="e ${k ? "ot" : ""} ${e.x ? "pv" : ""}" type="button" data-e="${e.u}" id="e-${e.u}"><time>${e.all ? "<q>종일</q>" : t(e.s) + t(e.e)}</time><i></i><span>${name(e)}${W.length ? `<small class="wh">${esc(W.slice(0, 3).join(", ") + (W.length > 3 ? ` 외 ${W.length - 3}` : ""))}</small>` : ""}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
 };
 // 겹치는 일정은 묶음마다 칸을 나눠 나란히 놓기
 function lanes(A) {
@@ -98,23 +116,27 @@ function lanes(A) {
 }
 const HH = 60;
 function month(v) {
-  const L = evs(v.k, S.m), {y, mo, s, n} = span(S.m), T = today(), cnt = {};
-  L.forEach(e => { for (let d = Math.max(s, first(e)); d <= Math.min(s + n - 1, last(e)); d++) cnt[d] = (cnt[d] || 0) + 1; });
+  const L = evs(v.k, S.m), {y, mo, s, n} = span(S.m), T = today(), cnt = {}, oth = {};
+  L.forEach(e => { const cn = v.two && !e.mine ? oth : cnt; for (let d = Math.max(s, first(e)); d <= Math.min(s + n - 1, last(e)); d++) cn[d] = (cn[d] || 0) + 1; });
   let g = [...W].map(x => `<b>${x}</b>`).join("");
-  for (let d = s; d < s + n; d++) { const c = cnt[d] || 0; g += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""}" aria-pressed="${d === S.sel}" aria-label="${dl(d)}${got(v.k, S.m) ? `, 일정 ${c}개` : ""}"><em>${ymd(d).getUTCDate()}</em><i>${"<s></s>".repeat(Math.min(c, 3))}</i></button>`; }
+  for (let d = s; d < s + n; d++) { const c = cnt[d] || 0, o = oth[d] || 0; g += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""}" aria-pressed="${d === S.sel}" aria-label="${dl(d)}${got(v.k, S.m) ? (v.two ? `, 내 일정 ${c}개, 다른 사람 일정 ${o}개` : `, 일정 ${c}개`) : ""}"><em>${ymd(d).getUTCDate()}</em><i>${c ? "<s></s>".repeat(Math.min(c, 3)) : o ? '<s class="f"></s>' : ""}</i></button>`; }
   return `<div class="mh"><h2><b>${mo + 1}월</b> <small>${y}년</small></h2><button type="button" class="now" id="now-${v.k}" data-m="0">오늘</button><button type="button" id="pv-${v.k}" data-m="-1" aria-label="이전 달">${AR(-1)}</button><button type="button" id="nx-${v.k}" data-m="1" aria-label="다음 달">${AR(1)}</button></div><div class="g">${g}</div>`;
 }
 function day(v) {
-  const m = mon(S.sel), x = ymd(S.sel), A = evs(v.k, m).filter(e => first(e) <= S.sel && last(e) >= S.sel).sort((a, b) => (b.all | 0) - (a.all | 0) || (a.s || 0) - (b.s || 0));
+  const m = mon(S.sel), x = ymd(S.sel), all = evs(v.k, m).filter(e => first(e) <= S.sel && last(e) >= S.sel).sort((a, b) => (b.all | 0) - (a.all | 0) || (a.s || 0) - (b.s || 0)), A = v.two ? all.filter(e => e.mine) : all;
   const head = `<div class="dh"><b>${x.getUTCDate()}</b><h3>${W[wd(S.sel)]}요일<small>${x.getUTCFullYear()}년 ${x.getUTCMonth() + 1}월</small></h3><div class="seg" role="group" aria-label="보기 방식">${[["list", "목록"], ["grid", "시간표"]].map(([k, n]) => `<button type="button" id="mo-${k}-${v.k}" data-mode="${k}" aria-pressed="${S.mode === k}">${IC[k]}${n}</button>`).join("")}</div></div>`;
-  const none = got(v.k, m) ? "이날은 일정이 없어요." : C[v.k].err ? "아직 일정을 불러오지 못했어요." : "일정을 불러오는 중이에요.";
-  if (S.mode === "list" || !got(v.k, m)) return head + (A.length ? A.map(row).join("") : `<p class="none">${none}</p>`);
+  const g = got(v.k, m), O = all.filter(e => !A.includes(e)), wait = g && g.p && !g.p[part(m, S.sel)], open = !S.shutO;
+  // 다른 사람 일정은 두 보기 방식 모두 아래쪽에 목록으로 둔다
+  const mineH = v.two && g ? `<h4 class="sh">내 일정${A.length ? ` <b>${A.length}</b>` : ""}</h4>` : "";
+  const others = !v.two || !g ? "" : wait ? (C[v.k].err ? "" : `<p class="none ow">다른 사람 일정을 불러오는 중이에요.</p>`) : O.length ? `<button type="button" class="sh oh" id="oh-${v.k}" data-oth="1" aria-expanded="${open}">다른 사람 일정 <b>${O.length}</b><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="${open ? "M4 12.5 10 6.500l6 6" : "M4 7.500l6 6 6-6"}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${open ? O.map(e => row(e, v.k)).join("") : ""}` : "";
+  const none = g ? v.two ? "이날은 내 일정이 없어요." : "이날은 일정이 없어요." : C[v.k].err ? "아직 일정을 불러오지 못했어요." : "일정을 불러오는 중이에요.";
+  if (S.mode === "list" || !g) return head + mineH + (A.length ? A.map(e => row(e)).join("") : `<p class="none">${none}</p>`) + others;
   const F = A.filter(e => e.all), P = lanes(A.filter(e => !e.all)), many = F.length > 3, sh = many && !S.ad ? F.slice(0, 2) : F;
   const h0 = S.full ? 0 : Math.min(7, ...P.map(q => Math.floor(q.a / 60))), y = q => (q / 60 - h0) * HH; let u = "";
   for (let h = h0; h <= 24; h++) u += `<u style="top:${(h - h0) * HH}px"><span>${h === h0 && h < 12 ? "오전<br>" : h === 12 || h === 18 ? "오후<br>" : ""}${h === 24 ? "자정" : (h % 12 || 12) + "시"}</span></u>`;
   const nw = S.sel === today() ? loc(Date.now()) / 6e4 - S.sel * 1440 : -1;
   return `<div class="dt">${head}${F.length ? `<div class="ad">${sh.map(e => `<button type="button" class="${e.x ? "pv" : ""}" data-e="${e.u}" id="e-${e.u}">${name(e)}</button>`).join("")}${many ? `<button type="button" class="more" id="ad-${v.k}" data-ad="1">${S.ad ? "종일 일정 접기" : `종일 일정 ${F.length - 2}개 더 보기`}</button>` : ""}</div>` : ""}</div>
- ${h0 || S.full ? `<button type="button" class="early" id="ea-${v.k}" data-full="1">${S.full ? "새벽 시간 접기" : "새벽 시간 펼치기"}</button>` : ""}<div class="tg" style="height:${(24 - h0) * HH + 20}px">${u}<div class="bs">${P.map(q => { const h = (q.b - q.a) / 60 * HH; return `<button type="button" class="b ${q.e.x ? "pv" : ""}" data-e="${q.e.u}" id="e-${q.e.u}" style="top:${y(q.a)}px;height:${h}px;left:${q.i / q.n * 100}%;width:${100 / q.n}%" aria-label="${esc(q.e.t)}, ${aps(q.e.s)}부터 ${aps(q.e.e)}까지"><span>${name(q.e)}</span>${h >= 50 && q.e.p ? `<small>${esc(q.e.p)}</small>` : ""}</button>`; }).join("")}</div>${nw >= h0 * 60 ? `<div class="nw" style="top:${y(nw)}px"></div>` : ""}</div>`;
+ ${h0 || S.full ? `<button type="button" class="early" id="ea-${v.k}" data-full="1">${S.full ? "새벽 시간 접기" : "새벽 시간 펼치기"}</button>` : ""}<div class="tg" style="height:${(24 - h0) * HH + 20}px">${u}<div class="bs">${P.map(q => { const h = (q.b - q.a) / 60 * HH; return `<button type="button" class="b ${q.e.x ? "pv" : ""}" data-e="${q.e.u}" id="e-${q.e.u}" style="top:${y(q.a)}px;height:${h}px;left:${q.i / q.n * 100}%;width:${100 / q.n}%" aria-label="${esc(q.e.t)}, ${aps(q.e.s)}부터 ${aps(q.e.e)}까지"><span>${name(q.e)}</span>${h >= 50 && q.e.p ? `<small>${esc(q.e.p)}</small>` : ""}</button>`; }).join("")}</div>${nw >= h0 * 60 ? `<div class="nw" style="top:${y(nw)}px"></div>` : ""}</div>${others}`;
 }
 function notice(v) {
   const c = C[v.k]; let t = "", b = "다시", f = "retry";
@@ -149,24 +171,43 @@ $("sw").onclick = e => {
   if (q.d) { pick(+q.d); draw(); for (const a of document.querySelectorAll(".a")) a.scrollTop = 0; refresh(6e5); }
   else if (q.mode) { S.mode = q.mode; ls.set("mode", S.mode); draw(); }
   else if (q.ad) { S.ad = S.ad ? 0 : 1; draw(); }
+  else if (q.oth) { S.shutO = S.shutO ? 0 : 1; ls.set("shutO", S.shutO); draw(); }
   else if (q.full) { S.full = S.full ? 0 : 1; draw(); }
   else if (q.m) { if (+q.m) S.m += +q.m; else pick(today()); draw(); status(); refresh(+q.m ? 6e5 : 6e4); }
   else if (q.fix === "works") works(b);
-  else if (q.fix) refresh();
+  else if (q.fix) again();
   else if (q.e) view(+q.e);
 };
 
+/* ---------- 당겨서 새로고침 ---------- */
+// 보고 있는 캘린더를 먼저 새로 부르고, 나머지 캘린더는 이어서 부른다
+async function again() { const k = V[S.v].k, c = C[k]; await c.bg; await Promise.all([...new Set([S.m, mon(S.sel)])].map(m => load(k, m, {fresh: 1}))); refresh(3e4); return c.err; }
+const PL = $("pull"), P = {on: 0, x: 0, y: 0, d: 0, busy: 0}, FULL = 60;
+const topmost = t => { for (let n = t; n && n !== $("sw"); n = n.parentElement) if (n.scrollTop > 0) return false; return true; };
+const hang = (d, slide) => { P.d = d; PL.className = slide ? "slide" : ""; PL.style.transform = `translate(-50%,${d}px)`; PL.style.opacity = Math.min(1, d / 30); PL.firstElementChild.style.transform = `rotate(${d * 4}deg)`; };
+$("sw").addEventListener("touchstart", e => { const t = e.touches[0]; P.on = e.touches.length === 1 && !P.busy && topmost(e.target) ? 1 : 0; P.x = t.clientX; P.y = t.clientY; }, {passive: true});
+$("sw").addEventListener("touchmove", e => {
+  if (!P.on) return; const t = e.touches[0], x = t.clientX - P.x, y = t.clientY - P.y;
+  if (P.on === 1) { if (y < -4 || Math.abs(x) > 10 && Math.abs(x) > y) { P.on = 0; return; } if (y < 10) return; P.on = 2; }
+  if (e.cancelable) e.preventDefault(); hang(Math.max(0, Math.min(84, (y - 10) * .5)));
+}, {passive: false});
+const letgo = async e => {
+  if (P.on !== 2) { P.on = 0; return; } P.on = 0; if (e.type === "touchcancel" || P.d < FULL) return hang(0, 1);
+  P.busy = 1; hang(FULL, 1); PL.classList.add("spin"); const bad = await again(); P.busy = 0; hang(0, 1); if (!bad) toast("새로 불러왔어요.");
+};
+$("sw").addEventListener("touchend", letgo); $("sw").addEventListener("touchcancel", letgo);
+
 /* ---------- 일정 보기, 더하기, 고치기 ---------- */
-const WHY = {private: "비공개라서 제목이 보이지 않아요.", invite: "다른 분이 만든 일정이라 원래 캘린더에서만 고칠 수 있어요.", repeat: "반복 일정이에요. 고치거나 지우는 건 네이버웍스에서 해 주세요.", file: "첨부 파일이 있는 일정이라 네이버웍스에서 고쳐 주세요.", read: "보기만 할 수 있는 캘린더예요.", special: "구글이 자동으로 넣은 일정이라 여기서는 고칠 수 없어요."};
+const WHY = {fresh: "방금 저장한 일정이에요. 몇 초 뒤에 다시 고칠 수 있어요.", other: "다른 사람의 캘린더에 있는 일정이라 여기서는 고칠 수 없어요.", private: "비공개라서 제목이 보이지 않아요.", invite: "다른 분이 만든 일정이라 원래 캘린더에서만 고칠 수 있어요.", repeat: "반복 일정이에요. 고치거나 지우는 건 네이버웍스에서 해 주세요.", file: "첨부 파일이 있는 일정이라 네이버웍스에서 고쳐 주세요.", read: "보기만 할 수 있는 캘린더예요.", special: "구글이 자동으로 넣은 일정이라 여기서는 고칠 수 없어요."};
 let cur = null, ed = null, sure = 0, nid = "", gap = H, tm;
 const cal = k => V.find(v => v.k === k), find = u => { for (const v of V) for (const i in C[v.k].m) { const e = C[v.k].m[i].ev.find(x => x.u === u); if (e) return {e, k: v.k}; } };
 const toast = t => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(tm); tm = setTimeout(() => $("toast").hidden = true, 5000); };
 function view(u) {
-  cur = find(u); if (!cur) return; const {e, k} = cur, v = cal(k), c = C[k].cals.find(x => x.id === e.cal); sure = 0;
+  cur = find(u); if (!cur) return; const {e, k} = cur, v = cal(k), N = who(e, k); sure = 0;
   $("dvc").textContent = v.n; $("dvt").textContent = e.x ? "비공개 일정" : e.t; $("del").hidden = $("edit").hidden = !!e.ro; $("del").textContent = "삭제"; $("del").className = ""; $("del").disabled = $("edit").disabled = false;
   const r = []; if (e.all) r.push(["날짜", dl(e.d) + (e.d2 > e.d ? `부터 ${dl(e.d2)}까지` : "") + ", 하루 종일"]);
   else for (const z of S.tz === "kst" ? ["kst", "van"] : ["van", "kst"]) { const a = dayOf(e.s, z), b = dayOf(Math.max(e.s, e.e - 1), z); r.push([Z[z].n, `${dl(a)} ${aps(e.s, z)} ~ ${b > a ? dl(b) + " " : ""}${aps(e.e, z)}`]); }
-  if (e.p) r.push(["장소", e.p]); if (e.n) r.push(["참석자", e.n + "명"]); if (e.r) r.push(["반복", "되풀이되는 일정"]); if (e.m) r.push(["메모", e.m]); r.push(["원래 캘린더", v.src + (c ? ", " + c.n : "")]);
+  if (e.p) r.push(["장소", e.p]); if (e.n) r.push(["참석자", e.n + "명"]); if (e.r) r.push(["반복", "되풀이되는 일정"]); if (e.m) r.push(["메모", e.m]); r.push(["원래 캘린더", [v.src, ...N].join(", ")]);
   $("dvl").innerHTML = r.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join(""); $("dvn").textContent = WHY[e.ro] || ""; $("dv").showModal();
 }
 const iso = d => ymd(d).toISOString().slice(0, 10), num = i => Date.parse($(i).value + "T00:00:00Z") / D, min = i => { const [a, b] = $(i).value.split(":"); return (+a * 60 + +b) * 6e4; };
@@ -195,10 +236,13 @@ $("form").onsubmit = async x => {
   if (all) { f.all = 1; f.d = num("f-d"); f.d2 = num("f-d2"); if (f.d2 < f.d) return bad("종료 날짜가 시작보다 빨라요.", "f-d2"); }
   else { if (!$("f-s").value || !$("f-e").value) return bad("시작과 종료 시각을 적어 주세요.", "f-s"); f.s = real(num("f-d") * D + min("f-s")); f.e = real(num("f-d2") * D + min("f-e")); if (f.e < f.s) return bad("종료가 시작보다 빨라요.", "f-d2"); }
   const k = ed ? ed.k : V[S.v].k, e = ed && ed.e; busy(true); $("err").hidden = true;
-  try { await api({a: "save", c: k, f, ...(e ? {id: e.id, cal: e.cal, rev: e.rev} : {cal: $("f-cal").value, nid})}); }
+  let r; try { r = await api({a: "save", c: k, f, ...(e ? {id: e.id, cal: e.cal, rev: e.rev} : {cal: $("f-cal").value, nid})}); }
   catch (q) { busy(false); bad(say(q)); if (/conflict|gone/.test(q.message)) { stale(k); refresh(); if (ed) { $("df").close(); toast(say(q)); } } return; }
-  $("df").close(); pick(all ? f.d : dayOf(f.s)); toast(DEMO ? "예시 화면에만 저장했어요." : cal(k).n + " 캘린더에 저장했어요."); stale(k); draw(); refresh(6e5);
+  $("df").close(); pick(all ? f.d : dayOf(f.s)); toast(DEMO ? "예시 화면에만 저장했어요." : cal(k).n + " 캘린더에 저장했어요."); stale(k); instant(k, {...(e || {m: "", ro: ""}), ...f, ...(all ? {s: undefined, e: undefined} : {all: undefined, d: undefined, d2: undefined}), id: r.e.id, cal: r.e.cal, ro: DEMO ? "" : "fresh", u: ++uid, ...(cal(k).two && (e ? e.mine : (C[k].cals.find(x => x.id === r.e.cal) || {df: 1}).df) && {mine: 1})}, e); draw(); refresh(6e5);
 };
+// 저장한 일정은 다시 불러오기를 기다리지 않고 바로 보여 준다. 진짜 내용은 몇 초 뒤 새로 불러온 것으로 바뀐다
+const drop = (k, e) => { for (const i in C[k].m) { const g = C[k].m[i], cut = L => L.filter(x => !(x.id === e.id && x.cal === e.cal)); if (g.p) { for (const q in g.p) g.p[q] = cut(g.p[q]); blend(g); } else g.ev = cut(g.ev); } };
+function instant(k, n, e) { if (e) drop(k, e); for (const i in C[k].m) { const g = C[k].m[i], {s, n: len} = span(+i); if (last(n) < s - 1 || first(n) > s + len) continue; if (g.p) { const q = n.mine ? "A" : part(+i, first(n)); (g.p[q] = g.p[q] || []).push({...n}); blend(g); } else g.ev.push({...n}); } }
 // 고친 뒤에는 그 캘린더의 불러온 내용을 낡은 것으로 표시해 다시 부른다
 const stale = k => { for (const i in C[k].m) C[k].m[i].old = 1; };
 $("close").onclick = () => $("dv").close(); $("cancel").onclick = () => $("df").close(); $("add").onclick = () => form();
@@ -208,7 +252,7 @@ $("del").onclick = async () => {
   const {e, k} = cur; if (!sure) { sure = 1; $("del").textContent = "정말 지우기"; $("del").className = "bad"; $("dvn").textContent = [e.r ? "이 날짜의 일정만 지워요." : cal(k).n + " 캘린더에서도 지워져요.", e.n && `참석자 ${e.n}명에게 알림은 가지 않아요.`].filter(Boolean).join(" "); return; }
   $("del").disabled = $("edit").disabled = true; $("del").textContent = "지우는 중";
   try { await api({a: "del", c: k, id: e.id, cal: e.cal, rev: e.rev}); } catch (q) { $("dv").close(); toast(say(q)); stale(k); refresh(); return; }
-  $("dv").close(); for (const i in C[k].m) C[k].m[i].ev = C[k].m[i].ev.filter(x => !(x.id === e.id && x.cal === e.cal)); stale(k); draw(); toast(DEMO ? "예시 화면에서만 지웠어요." : "일정을 지웠어요."); refresh(6e5);
+  $("dv").close(); drop(k, e); stale(k); draw(); toast(DEMO ? "예시 화면에서만 지웠어요." : "일정을 지웠어요."); refresh(6e5);
 };
 
 /* ---------- 네이버웍스 로그인 ---------- */
@@ -242,7 +286,7 @@ $("dsb").onclick = async e => {
   if (a === "fin") { b.disabled = true; try { ls.set("finger", await Vault.finger({key: KEY})); toast("다음부터 지문으로 열려요."); } catch (x) { toast("지문을 켜지 못했어요. 비밀번호로 열 수 있어요."); } return setup(); }
   if (a === "nof") { ls.del("finger"); return setup(); }
   $("ds").close();
-  if (a === "re") refresh(); if (a === "in" && ask) { ask.prompt(); ask = null; } if (a === "lock") shut(true); if (a === "works") works();
+  if (a === "re") again(); if (a === "in" && ask) { ask.prompt(); ask = null; } if (a === "lock") shut(true); if (a === "works") works();
   if (a === "end") { DEMO = false; ss.set("demo", null); gate(); } if (a === "bye") { try { await api({a: "unpair"}); } catch (x) {} wipe(); gate("연결을 끊었어요."); }
 };
 
@@ -277,10 +321,10 @@ async function openApp() {
   if (!DEMO) await warm(); $("gate").hidden = true; document.body.classList.remove("shut"); pick(today()); S.v = Math.min(ls.get("v") | 0, V.length - 1); draw(); go(S.v, 1);
   if (!DEMO) await finish(); await refresh(DEMO ? 0 : 3e4);
 }
-// 5분 넘게 다른 앱에 있다 오면 다시 잠근다. 돌아왔을 때 1분이 지났으면 새로 불러오고, 켜 둔 동안에는 5분마다 새로 불러온다
+// 5분 넘게 다른 앱에 있다 오면 다시 잠근다. 돌아왔을 때 15초가 지났으면 새로 불러오고, 켜 둔 동안에는 2분마다 새로 불러온다
 let away = 0;
-document.addEventListener("visibilitychange", () => { if (document.hidden) { away = Date.now(); return; } if (!KEY && !DEMO) return; if (KEY && away && Date.now() - away > 3e5) return shut(); draw(); refresh(6e4); });
-setInterval(() => { if (!document.hidden && (KEY || DEMO) && !document.querySelector("dialog[open]")) { status(); if (S.mode === "grid") draw(); refresh(3e5); } }, 6e4);
+document.addEventListener("visibilitychange", () => { if (document.hidden) { away = Date.now(); return; } if (!KEY && !DEMO) return; if (KEY && away && Date.now() - away > 3e5) return shut(); draw(); refresh(15e3); });
+setInterval(() => { if (!document.hidden && (KEY || DEMO) && !document.querySelector("dialog[open]")) { status(); if (S.mode === "grid") draw(); refresh(11e4); } }, 6e4);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (ss.get("demo") && !ls.get("vault")) { DEMO = true; openApp(); } else gate();
 }

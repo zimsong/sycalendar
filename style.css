@@ -167,9 +167,12 @@ fieldset input{margin-top:5px}
 .dn .tx span{text-decoration:line-through;color:var(--sub);font-weight:600}
 .tb .more{color:var(--sub);text-decoration:underline;font-size:14px}
 .tl{margin:6px 2px 0;font-size:15px}.tl button{font-weight:800;color:var(--d);text-decoration:underline;padding:0 10px}
-#dkg{margin:12px 0 4px;width:max-content}#dkg button{min-height:42px}
+.sgs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.sgs .seg button{min-height:42px}
 #dkl h3{margin:18px 0 0;font-size:15px;font-weight:800;color:var(--d)}
 #dke:empty{display:none}
 .stick{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom,0px));background:var(--sheet);padding:10px 0;margin-bottom:-10px}
 textarea{display:block;width:100%;margin-top:5px;border:1.5px solid var(--edge);border-radius:16px;padding:10px 12px;background:var(--sheet);font:inherit;font-size:16px;font-weight:400;color:inherit;resize:vertical}
 #terr{color:var(--bad);font-weight:600;margin:12px 0 0}
+.ch{display:flex;align-items:center;margin-top:12px;border-bottom:1px solid var(--line)}
+.ch .cf{flex:1;display:flex;align-items:center;gap:7px;text-align:start;white-space:normal;font-size:16px;font-weight:800;color:var(--d)}.ch .cf span{flex:0 1 auto}.ch .cf b{color:var(--sub);font-weight:700}.ch svg{flex:none}
+.ch .cp{flex:none;width:44px;display:grid;place-items:center;color:var(--d)}

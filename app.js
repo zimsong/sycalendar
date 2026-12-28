@@ -22,7 +22,7 @@ const off = (u, z = S.tz) => Z[z].o(u) * H, loc = (u, z) => u + off(u, z), dayOf
 const real = w => { const u = w - off(w); return w - off(u); };   // 화면에 적힌 시각 → 실제 시각
 const ymd = d => new Date(d * D), wd = d => ((d + 4) % 7 + 7) % 7, mon = d => { const x = ymd(d); return x.getUTCFullYear() * 12 + x.getUTCMonth(); }, today = () => dayOf(Date.now());
 const hm = u => new Date(loc(u)).toISOString().slice(11, 16), ap = (u, z) => { const x = new Date(loc(u, z)), h = x.getUTCHours(); return [h < 12 ? "오전" : "오후", (h % 12 || 12) + ":" + p2(x.getUTCMinutes())]; }, aps = (u, z) => ap(u, z).join(" ");
-const dl = d => { const x = ymd(d); return `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일 ${W[wd(d)]}요일`; }, md = d => { const x = ymd(d); return `${x.getUTCMonth() + 1}. ${x.getUTCDate()}. (${W[wd(d)]})`; };
+const dl = d => { const x = ymd(d); return `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일 ${W[wd(d)]}요일`; }, md = d => { const x = ymd(d); return `${x.getUTCMonth() + 1}. ${x.getUTCDate()}. (${W[wd(d)]})`; }, mdy = d => (ymd(d).getUTCFullYear() === ymd(today()).getUTCFullYear() ? "" : ymd(d).getUTCFullYear() + ". ") + md(d);
 const span = m => { const y = Math.floor(m / 12), mo = m % 12, f = Date.UTC(y, mo, 1) / D, s = f - wd(f), n = Math.ceil((wd(f) + Date.UTC(y, mo + 1, 1) / D - f) / 7) * 7; return {y, mo, s, n}; };
 
 /* ---------- 연결 ---------- */
@@ -128,9 +128,10 @@ function lanes(A) {
 }
 // 할 일: 고른 날이 기한인 것을 보여 주고, 오늘에는 기한이 지난 것도 함께 보여 준다
 const left = k => C[k].t.L.filter(x => x.mine && !x.done);
-const dueOn = (k, d) => C[k].t.L.filter(x => x.mine && x.d !== null && (x.d === d || d === today() && x.d < d)).sort((a, b) => a.d - b.d);
-const tick = (x, k, all) => {
-  const T = today(), sub = [x.d !== null && (all || x.d < T) && (x.d < T ? "기한 지남, " : "") + md(x.d), x.by && "요청 " + x.by, x.to && x.to.length && "담당 " + x.to.slice(0, 3).join(", ") + (x.to.length > 3 ? ` 외 ${x.to.length - 3}` : "")].filter(Boolean).join(", ");
+const dueOn = (k, d) => C[k].t.L.filter(x => x.mine && x.d !== null && (x.d === d || d === today() && x.d < d)).sort((a, b) => b.d - a.d);   // 오늘 것 먼저, 그다음 최근에 지난 것부터
+const catOf = (x, k) => { const L = C[k].t.lists; return L.length > 1 ? (L.find(l => l.id === x.l) || {}).n : ""; };
+const tick = (x, k, all, cat) => {
+  const T = today(), sub = [cat && catOf(x, k), x.d !== null && (all || x.d < T) && (x.d < T ? "기한 지남 " : "") + mdy(x.d), x.by && "요청 " + x.by, x.to && x.to.length && "담당 " + x.to.slice(0, 3).join(", ") + (x.to.length > 3 ? ` 외 ${x.to.length - 3}` : "")].filter(Boolean).join(", ");
   return `<div class="tk ${x.done ? "dn" : ""} ${x.d !== null && x.d < T && !x.done ? "lt" : ""}">${x.mine ? `<button type="button" class="ox" data-tk="${x.u}" aria-pressed="${!!x.done}" aria-label="${esc(x.t)} ${x.done ? "되돌리기" : "완료하기"}"><i><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.500 3.500L13 4.500" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>` : ""}<button type="button" class="tx" data-te="${x.u}"><span>${esc(x.t)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</button></div>`;
 };
 function todo(v, few) {
@@ -138,7 +139,7 @@ function todo(v, few) {
   if (T.err === "worksLogin" || T.err === "worksKey" || !T.at && (!T.err || T.err === "bad")) return "";
   if (T.err === "taskLogin") return `<div class="tb"><h4 class="sh">할 일</h4><p class="none tl">${MSG.taskLogin}<button type="button" data-fix="works">로그인</button></p></div>`;
   const L = dueOn(v.k, S.sel), A = few && L.length > few + 1 ? L.slice(0, few) : L, open = L.filter(x => !x.done).length;
-  return `<div class="tb"><div class="th"><h4 class="sh">할 일${open ? ` <b>${open}</b>` : ""}</h4><button type="button" id="ta-${v.k}" data-tadd="1">추가</button><button type="button" id="tv-${v.k}" data-tall="1">모두 보기${n ? ` <b>${n}</b>` : ""}</button></div>${A.map(x => tick(x, v.k)).join("")}${L.length > A.length ? `<button type="button" class="more" data-tall="1">${L.length - A.length}개 더 보기</button>` : ""}${T.err && !T.at ? `<p class="none">할 일을 불러오지 못했어요.</p>` : ""}</div>`;
+  return `<div class="tb"><div class="th"><h4 class="sh">할 일${open ? ` <b>${open}</b>` : ""}</h4><button type="button" id="ta-${v.k}" data-tadd="1">추가</button><button type="button" id="tv-${v.k}" data-tall="1">모두 보기${n ? ` <b>${n}</b>` : ""}</button></div>${A.map(x => tick(x, v.k, 0, 1)).join("")}${L.length > A.length ? `<button type="button" class="more" data-tall="1">${L.length - A.length}개 더 보기</button>` : ""}${T.err && !T.at ? `<p class="none">할 일을 불러오지 못했어요.</p>` : ""}</div>`;
 }
 const HH = 60;
 function month(v) {
@@ -156,7 +157,7 @@ function day(v) {
   const mineH = v.two && g ? `<h4 class="sh">내 일정${A.length ? ` <b>${A.length}</b>` : ""}</h4>` : "";
   const others = !v.two || !g ? "" : wait ? (C[v.k].err ? "" : `<p class="none ow">다른 사람 일정을 불러오는 중이에요.</p>`) : O.length ? `<button type="button" class="sh oh" id="oh-${v.k}" data-oth="1" aria-expanded="${open}">다른 사람 일정 <b>${O.length}</b><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="${open ? "M4 12.5 10 6.500l6 6" : "M4 7.500l6 6 6-6"}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${open ? O.map(e => row(e, v.k)).join("") : ""}` : "";
   const none = g ? v.two ? "이날은 내 일정이 없어요." : "이날은 일정이 없어요." : C[v.k].err ? "아직 일정을 불러오지 못했어요." : "일정을 불러오는 중이에요.";
-  if (S.mode === "list" || !g) return head + mineH + (A.length ? A.map(e => row(e)).join("") : `<p class="none">${none}</p>`) + todo(v) + others;
+  if (S.mode === "list" || !g) return head + mineH + (A.length ? A.map(e => row(e)).join("") : `<p class="none">${none}</p>`) + todo(v, 5) + others;
   const F = A.filter(e => e.all), P = lanes(A.filter(e => !e.all)), many = F.length > 3, sh = many && !S.ad ? F.slice(0, 2) : F;
   const h0 = S.full ? 0 : Math.min(7, ...P.map(q => Math.floor(q.a / 60))), y = q => (q / 60 - h0) * HH; let u = "";
   for (let h = h0; h <= 24; h++) u += `<u style="top:${(h - h0) * HH}px"><span>${h === h0 && h < 12 ? "오전<br>" : h === 12 || h === 18 ? "오후<br>" : ""}${h === 24 ? "자정" : (h % 12 || 12) + "시"}</span></u>`;
@@ -230,7 +231,7 @@ let cur = null, ed = null, sure = 0, nid = "", gap = H, tm;
 const cal = k => V.find(v => v.k === k), find = u => { for (const v of V) for (const i in C[v.k].m) { const e = C[v.k].m[i].ev.find(x => x.u === u); if (e) return {e, k: v.k}; } };
 const toast = t => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(tm); tm = setTimeout(() => $("toast").hidden = true, 5000); };
 function view(u) {
-  cur = find(u); if (!cur) return; const {e, k} = cur, v = cal(k), N = who(e, k); sure = 0;
+  $("dvw").hidden = true; cur = find(u); if (!cur) return; const {e, k} = cur, v = cal(k), N = who(e, k); sure = 0;
   $("dvc").textContent = v.n; $("dvt").textContent = e.x ? "비공개 일정" : e.t; $("del").hidden = $("edit").hidden = !!e.ro; $("del").textContent = "삭제"; $("del").className = ""; $("del").disabled = $("edit").disabled = false;
   const r = []; if (e.all) r.push(["날짜", dl(e.d) + (e.d2 > e.d ? `부터 ${dl(e.d2)}까지` : "") + ", 하루 종일"]);
   else for (const z of S.tz === "kst" ? ["kst", "van"] : ["van", "kst"]) { const a = dayOf(e.s, z), b = dayOf(Math.max(e.s, e.e - 1), z); r.push([Z[z].n, `${dl(a)} ${aps(e.s, z)} ~ ${b > a ? dl(b) + " " : ""}${aps(e.e, z)}`]); }
@@ -288,13 +289,23 @@ const TERR = {conflict: "다른 곳에서 먼저 바뀐 할 일이에요. 새로
 const sayT = e => TERR[e && e.message] || say(e);
 const findT = u => { for (const v of V) { const x = C[v.k].t.L.find(x => x.u === u); if (x) return {x, k: v.k}; } };
 const noteT = t => { if ($("dk").open) { $("dke").textContent = t; } else toast(t); };
+const by = k => { const m = (ls.get("by") || {})[k]; return m ? m === "c" : !!cal(k).two; };
 function openT() { tk = V[S.v].k; tg = 0; $("dke").textContent = ""; drawT(); $("dk").showModal(); loadT(tk, 3e4); }
 function drawT() {
   if (!tk) return; const v = cal(tk), T = C[tk].t, now = today(), G = T.L.filter(x => !x.mine), L = (tg ? G : T.L.filter(x => x.mine)).slice().sort((a, b) => (a.d === null ? 1e6 : a.d) - (b.d === null ? 1e6 : b.d));
   $("dkc").textContent = v.n;
   $("dkg").hidden = !G.length && !tg; $("dkg").innerHTML = [["내 할 일", left(tk).length], ["맡긴 일", G.length]].map(([n, c], i) => `<button type="button" data-tg="${i}" aria-pressed="${tg === i}">${n} ${c}</button>`).join("");
+  const byC = T.lists.length > 1 && by(tk), lab = v.two ? "카테고리별" : "목록별"; $("dkb").hidden = T.lists.length < 2;
+  $("dkb").innerHTML = [["c", lab], ["d", "기한별"]].map(([i, n]) => `<button type="button" data-by="${i}" aria-pressed="${(i === "c") === !!byC}">${n}</button>`).join("");
+  if (byC) {   // 카테고리 순서는 원래 앱 그대로. 구글 목록은 비어 있으면 감춘다
+    const F = ls.get("fold") || {};
+    $("dkl").innerHTML = T.lists.concat(L.some(x => !T.lists.some(l => l.id === x.l)) ? [{id: "?", n: "그 밖의 할 일"}] : []).map(l => {
+      const A = L.filter(x => l.id === "?" ? !T.lists.some(y => y.id === x.l) : x.l === l.id), n = A.filter(x => !x.done).length, open = !F[l.id]; if (!A.length && (!v.two || tg)) return "";
+      return `<div class="ch"><button type="button" class="cf" data-fold="${esc(l.id)}" aria-expanded="${open}"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="${open ? "M4 7.500l6 6 6-6" : "M7.500 4l6 6-6 6"}" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(l.n)}</span> <b>${n}</b></button>${tg || l.id === "?" ? "" : `<button type="button" class="cp" data-tnew="${esc(l.id)}" aria-label="${esc(l.n)}에 할 일 추가"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></button>`}</div>${open ? A.map(x => tick(x, tk, 1)).join("") : ""}`;
+    }).join("") || `<p class="none">남은 할 일이 없어요.</p>`; return;
+  }
   const S4 = [["기한 지남", x => x.d !== null && x.d < now], ["오늘", x => x.d === now], ["앞으로", x => x.d !== null && x.d > now], ["기한 없음", x => x.d === null]];
-  $("dkl").innerHTML = S4.map(([n, f]) => { const A = L.filter(f); return A.length ? `<h3>${n}</h3>` + A.map(x => tick(x, tk, n !== "오늘")).join("") : ""; }).join("") || `<p class="none">${T.at ? tg ? "맡긴 일이 없어요." : "남은 할 일이 없어요." : T.err ? esc(sayT({message: T.err})) : "할 일을 불러오는 중이에요."}</p>`;
+  $("dkl").innerHTML = S4.map(([n, f]) => { const A = L.filter(f); return A.length ? `<h3>${n}</h3>` + A.map(x => tick(x, tk, n !== "오늘", 1)).join("") : ""; }).join("") || `<p class="none">${T.at ? tg ? "맡긴 일이 없어요." : "남은 할 일이 없어요." : T.err ? esc(sayT({message: T.err})) : "할 일을 불러오는 중이에요."}</p>`;
 }
 async function finishT(u) {
   const f = findT(u); if (!f || f.x.wait) return; const {x, k} = f, on = !x.done; x.wait = 1; x.done = on ? Date.now() : 0; draw(); drawT();
@@ -303,23 +314,35 @@ async function finishT(u) {
   if (!on) loadT(k);   // 되돌리면 수정 표시가 바뀌므로 새로 부른다
 }
 function viewT(u) {
-  const f = findT(u); if (!f) return; const {x, k} = f, v = cal(k); if (x.can && !x.done) return formT(f); cur = null;
+  const f = findT(u); if (!f) return; const {x, k} = f, v = cal(k); if (x.can && !x.done) return formT(f); cur = null; $("dvw").hidden = true;
   $("dvc").textContent = v.n; $("dvt").textContent = x.t; $("del").hidden = $("edit").hidden = true;
   const r = [["기한", x.d === null ? "없음" : dl(x.d)]]; if (x.by) r.push(["요청", x.by]); if (x.to && x.to.length) r.push(["담당", x.to.join(", ")]); if (x.m) r.push(["내용", x.m]);
-  $("dvl").innerHTML = r.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join(""); $("dvn").textContent = x.done ? "" : `내용은 ${v.two ? "네이버웍스" : "구글 할 일"}에서 고칠 수 있어요.`; $("dv").showModal();
+  $("dvl").innerHTML = r.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join(""); $("dvn").textContent = x.done ? "" : `내용은 ${v.two ? "네이버웍스" : "구글 할 일"}에서 고칠 수 있어요.`; 
+  const L = C[k].t.lists; if (v.two && L.length > 1 && !x.done) { $("dvw").hidden = false; $("dvs").innerHTML = opts(L, x.l); $("dvs").disabled = false; $("dvs").onchange = async () => { $("dvs").disabled = true; const m = await moveT(x, k, $("dvs").value); $("dv").close(); noteT(m); }; }
+  $("dv").showModal();
 }
-function formT(f) {
+const opts = (L, on) => L.map(l => `<option value="${esc(l.id)}"${l.id === on ? " selected" : ""}>${esc(l.n)}</option>`).join("");
+// 카테고리 옮기기. 화면은 바로 바꾸고, 안 되면 되돌린다
+async function moveT(x, k, to) {
+  const was = x.l; if (was === to) return ""; x.l = to; x.wait = 1; draw(); drawT(); let m = `${catOf(x, k)}(으)로 옮겼어요.`;
+  try { await api({a: "taskMove", c: k, id: x.id, l: was, to}); } catch (e) { x.l = was; m = sayT(e); } x.wait = 0; draw(); drawT(); await loadT(k); return m;
+}
+function formT(f, at) {
   te = f || null; const k = f ? f.k : $("dk").open ? tk : V[S.v].k, x = f && f.x, L = C[k].t.lists; tid = [...crypto.getRandomValues(new Uint8Array(16))].map(b => p2(b.toString(16))).join(""); $("dt").dataset.k = k; tsure = 0;
   $("dtc").textContent = cal(k).n + (cal(k).two ? " 네이버웍스 할 일에 저장돼요" : " 구글 할 일에 저장돼요"); $("dtt").textContent = x ? "할 일 고치기" : "할 일 추가";
   $("t-title").value = x ? x.t : ""; $("t-d").value = x ? x.d === null ? "" : iso(x.d) : $("dk").open ? "" : iso(S.sel); $("t-m").value = x ? x.m : "";
-  $("tlw").hidden = !!x || L.length < 2; $("t-l").innerHTML = L.map(l => `<option value="${esc(l.id)}">${esc(l.n)}</option>`).join("");
+  $("tlw").hidden = !!x && !cal(k).two || L.length < 2; $("tln").textContent = cal(k).two ? "카테고리" : "저장할 목록"; $("t-l").innerHTML = opts(L, x ? x.l : at || (ls.get("cat") || {})[k] || (L[0] || {}).id);
   $("t-del").hidden = !x; $("t-del").textContent = "삭제"; $("t-del").className = ""; $("t-del").disabled = false; $("terr").hidden = true; $("t-save").disabled = false; $("t-save").textContent = "저장"; $("dt").showModal();
 }
 $("tform").onsubmit = async e => {
   e.preventDefault(); if ($("t-save").disabled) return; const bad = m => { $("terr").textContent = m; $("terr").hidden = false; }, k = $("dt").dataset.k, x = te && te.x, t = $("t-title").value.trim();
   if (!t) { bad("할 일을 적어 주세요."); return $("t-title").focus(); }
   $("t-save").disabled = $("t-del").disabled = true; $("t-save").textContent = "저장 중"; $("terr").hidden = true;
-  try { await api({a: "taskSave", c: k, f: {t, m: $("t-m").value.trim(), d: $("t-d").value ? num("t-d") : null}, ...(x ? {id: x.id, l: x.l, rev: x.rev} : {l: $("t-l").value || "", nid: tid})}); }
+  const F = {t, m: $("t-m").value.trim(), d: $("t-d").value ? num("t-d") : null}, to = $("t-l").value || "", go = x && cal(k).two && to && to !== x.l;
+  try {
+    if (!x || F.t !== x.t || F.m !== x.m.trim() || F.d !== x.d) await api({a: "taskSave", c: k, f: F, ...(x ? {id: x.id, l: x.l, rev: x.rev} : {l: to, nid: tid})});
+    if (go) await api({a: "taskMove", c: k, id: x.id, l: x.l, to}); if (!x && to) ls.set("cat", {...ls.get("cat"), [k]: to});
+  }
   catch (q) { $("t-save").disabled = $("t-del").disabled = false; $("t-save").textContent = "저장"; bad(sayT(q)); if (/conflict|gone/.test(q.message)) { await loadT(k); if (x) { $("dt").close(); noteT(sayT(q)); } } return; }
   await loadT(k); $("dt").close(); noteT(DEMO ? "예시 화면에만 저장했어요." : "할 일을 저장했어요.");
 };
@@ -330,7 +353,7 @@ $("t-del").onclick = async () => {
 };
 $("t-no").onclick = () => $("dt").close(); $("dkx").onclick = () => $("dk").close(); $("dkn").onclick = () => formT();
 $("dk").addEventListener("close", () => { tk = ""; });
-$("dk").addEventListener("click", e => { if (e.target === $("dk")) return $("dk").close(); const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.tk || q.te || q.tg) $("dke").textContent = ""; if (q.tk) finishT(+q.tk); else if (q.te) viewT(+q.te); else if (q.tg) { tg = +q.tg; drawT(); } });
+$("dk").addEventListener("click", e => { if (e.target === $("dk")) return $("dk").close(); const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (Object.keys(q).length) $("dke").textContent = ""; if (q.by) { ls.set("by", {...ls.get("by"), [tk]: q.by}); drawT(); } if (q.tnew) formT(null, q.tnew); if (q.fold) { const F = ls.get("fold") || {}; if (F[q.fold]) delete F[q.fold]; else F[q.fold] = 1; ls.set("fold", F); drawT(); const b = [...$("dkl").querySelectorAll("[data-fold]")].find(b => b.dataset.fold === q.fold); if (b) b.focus(); } if (q.tk) finishT(+q.tk); else if (q.te) viewT(+q.te); else if (q.tg) { tg = +q.tg; drawT(); } });
 
 /* ---------- 네이버웍스 로그인 ---------- */
 const HOME = location.origin + location.pathname.replace(/index\.html$/, "");

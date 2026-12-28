@@ -2,10 +2,11 @@
 {
 const $ = i => document.getElementById(i), D = 864e5, H = 36e5, URL_ = window.CAL_URL || "";
 // 캘린더를 더할 때는 아래 목록에 한 줄만 넣으면 버튼, 화면, 스와이프가 함께 늘어난다 (k 고유 이름, n 버튼 글자, src 원래 캘린더, p 색). 연결 프로그램의 SRC에도 한 줄.
+const PV = ["--k", "--t", "--d", "--w", "--onk", "--m"];   // 색 순서: 진한 색, 카드, 글씨, 바탕, 진한 색 위 글씨, 달력 표시
 const V = [
-  {k: "tmck", n: "TMCK", src: "네이버웍스", p: ["#3f5fe0", "#dde5ff", "#213a96", "#eef1fb"]},
-  {k: "me", n: "개인", src: "구글 캘린더", p: ["#cf4672", "#ffdde7", "#84264a", "#fbf0f3"]},
-  {k: "moh", n: "스튜디오 모흐", src: "구글 캘린더", p: ["#9a6b3c", "#f5e3cf", "#63411d", "#f8f2ea"]}];
+  {k: "tmck", n: "TMCK", src: "네이버웍스", p: ["#e81933", "#ffe0e3", "#8f0f20", "#fdf0f1", "#ffffff", "#e81933"]},
+  {k: "me", n: "개인", src: "구글 캘린더", p: ["#f58220", "#ffe6cf", "#7a3b00", "#fef4ea", "#2e1500", "#e06a00"]},
+  {k: "moh", n: "스튜디오 모흐", src: "구글 캘린더", p: ["#ffcf24", "#fff1b8", "#5f4700", "#fffae8", "#3a2c00", "#d19c00"]}];
 // 밴쿠버가 있는 BC주는 2026년 11월부터 1년 내내 UTC-7. 그 전은 여름 시간만 따로 본다
 const vanOff = u => { if (u >= Date.UTC(2026, 2, 8, 10)) return -7; const y = new Date(u).getUTCFullYear(), sun = (m, n) => { const d = new Date(Date.UTC(y, m, 1)).getUTCDay(); return Date.UTC(y, m, 1 + (7 - d) % 7 + 7 * (n - 1)); }; return u >= sun(2, 2) + 10 * H && u < sun(10, 1) + 9 * H ? -7 : -8; };
 const Z = {kst: {n: "한국", o: () => 9}, van: {n: "밴쿠버", o: vanOff}};
@@ -123,7 +124,7 @@ function notice(v) {
 }
 $("nav").innerHTML = V.map((v, i) => `<button type="button" role="tab" id="tab-${v.k}" data-v="${i}" aria-controls="p-${v.k}">${v.n}</button>`).join("");
 $("sw").innerHTML = V.map(v => `<section class="p" role="tabpanel" id="p-${v.k}" aria-labelledby="tab-${v.k}"><div class="nb"></div><div class="m"></div><div class="a"></div></section>`).join("");
-V.forEach(v => ["--k", "--t", "--d"].forEach((x, i) => { $("p-" + v.k).style.setProperty(x, v.p[i]); $("tab-" + v.k).style.setProperty(x, v.p[i]); }));
+V.forEach(v => PV.forEach((x, i) => { $("p-" + v.k).style.setProperty(x, v.p[i]); $("tab-" + v.k).style.setProperty(x, v.p[i]); }));
 function draw() {
   const f = document.activeElement && document.activeElement.id;
   V.forEach(v => { const p = $("p-" + v.k); p.dataset.mode = S.mode; p.children[0].innerHTML = notice(v); p.children[1].innerHTML = month(v); p.children[2].innerHTML = day(v); });
@@ -131,7 +132,7 @@ function draw() {
   if (f && $(f) && f !== document.activeElement.id) $(f).focus({preventScroll: true});
 }
 function mark() {
-  const v = V[S.v], root = document.documentElement.style; ["--k", "--t", "--d", "--w"].forEach((x, i) => root.setProperty(x, v.p[i])); document.querySelector("meta[name=theme-color]").content = v.p[3];
+  const v = V[S.v], root = document.documentElement.style; PV.forEach((x, i) => root.setProperty(x, v.p[i])); document.querySelector("meta[name=theme-color]").content = v.p[3];
   V.forEach((x, i) => { $("tab-" + x.k).setAttribute("aria-selected", i === S.v); $("p-" + x.k).inert = i !== S.v; });
   const n = $("nav"), b = $("tab-" + v.k); n.scrollLeft = b.offsetLeft - n.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; status();
 }

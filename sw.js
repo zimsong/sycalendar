@@ -7,7 +7,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 const keyOf = r => { const u = new URL(r.url); u.search = u.hash = ""; return u.href.replace(/\/index\.html$/, "/"); };
 async function answer(req) {
   const key = keyOf(req), c = await caches.open(CACHE), old = await c.match(key);
-  if (old && /woff2|png$/.test(key)) return old;
+  if (old && /woff2$/.test(key)) return old;
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), WAIT);
   try {
     const r = await fetch(key, {cache: "no-cache", signal: ctl.signal});

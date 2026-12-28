@@ -28,6 +28,16 @@
  <label>장소<input type="text" id="f-place" maxlength="100" autocomplete="off"></label>
  <p class="note" id="dfn"></p><p id="err" role="alert" hidden></p>
  <div class="row"><button type="button" id="cancel">취소</button><button class="go" id="save">저장</button></div></form></dialog>
+<dialog id="dk" aria-labelledby="dkt"><p class="cal" id="dkc"></p><h2 id="dkt">할 일</h2><div class="seg" id="dkg" role="group" aria-label="할 일 종류"></div><p class="note" id="dke" role="status"></p><div id="dkl"></div>
+ <div class="row stick"><button type="button" id="dkx">닫기</button><button type="button" class="go" id="dkn">할 일 추가</button></div></dialog>
+<dialog id="dt" aria-labelledby="dtt"><form id="tform" novalidate>
+ <p class="cal" id="dtc"></p><h2 id="dtt"></h2>
+ <label>할 일<input type="text" id="t-title" maxlength="200" autocomplete="off"></label>
+ <label id="tlw">저장할 목록<select id="t-l"></select></label>
+ <label>기한 (비워 두면 기한 없음)<input type="date" id="t-d"></label>
+ <label>내용<textarea id="t-m" rows="3" maxlength="1500"></textarea></label>
+ <p id="terr" class="er" role="alert" hidden></p>
+ <div class="row"><button type="button" id="t-del">삭제</button><button type="button" id="t-no">취소</button><button class="go" id="t-save">저장</button></div></form></dialog>
 <dialog id="ds" aria-labelledby="dst"><h2 id="dst">설정</h2><div id="dsb"></div><div class="row"><button type="button" class="go" id="dsx">닫기</button></div></dialog>
 <script src="config.js"></script><script src="vault.js"></script><script src="demo.js"></script><script src="app.js"></script>
 </body></html>

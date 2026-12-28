@@ -16,12 +16,20 @@ window.demoApi = (() => {
   put("tmck", {all: 1, d: t, d2: t, cal: "p1", mine: 0}, "오후 반차"); ot("p2", t, 10, 1, ""); ot("p3", t, 14, 1, "배너 시안 검토", "온라인"); ot("p1", t, 16, 1, "제안서 초안 회의", "소회의실");
   E.tmck.filter(e => e.mine && e.t === "캠페인 진행 회의").forEach(e => E.tmck.push({...e, cal: "p1", mine: 1}));
   E.tmck.forEach(e => { if (!e.mine && !e.ro) e.ro = "other"; });
+  const t0 = t, TL = {tmck: [], me: [{id: "l1", n: "내 할 일"}, {id: "l2", n: "장보기"}], moh: [{id: "l3", n: "스튜디오 모흐"}]}, TK = {tmck: [], me: [], moh: []};
+  const tk = (c, t, d, o) => TK[c].push({id: "t" + n++, l: (TL[c][0] || {id: ""}).id, t, m: "", d: d === null ? null : t0 + d, mine: 1, can: 1, rev: "1", ...o});
+  tk("tmck", "분기 보고서 최종 확인", 0); tk("tmck", "제안서 표지 고르기", -2, {by: "동료 가", can: 0}); tk("tmck", "계약서 검토", 3, {by: "동료 나", can: 0}); tk("tmck", "내년 워크숍 장소 생각하기", null); tk("tmck", "촬영 일정표 정리", 1, {mine: 0, to: ["동료 가"], can: 0});
+  tk("me", "세탁소 들르기", 0); tk("me", "여행 가방 고르기", null); tk("me", "우유, 달걀", 1, {l: "l2"}); tk("moh", "조명 전구 주문", 0); tk("moh", "대관 안내문 고치기", 5);
   return async q => {
     const L = E[q.c];
     if (q.a === "list") return {ok: true, now: Date.now(), warn: [], cals: C[q.c], ev: L.filter(e => (!q.part || (q.part === 1) === (e.cal === "a")) && C[q.c].find(c => c.id === e.cal).on && (e.all ? e.d * D < q.to && (e.d2 + 2) * D > q.from : e.s < q.to && e.e > q.from)).map(e => ({...e}))};
     if (q.a === "hide") { C[q.c].forEach(c => c.on = !q.ids.includes(c.id)); return {ok: true}; }
     if (q.a === "del") { E[q.c] = L.filter(e => e.id !== q.id); return {ok: true}; }
     if (q.a === "save") { const o = L.find(e => e.id === q.id), f = q.f, x = {id: o ? o.id : "x" + n++, cal: o ? o.cal : q.cal === "default" ? C[q.c][0].id : q.cal, rev: String(n++), m: "", ro: "", ...(q.c === "tmck" && {mine: 1}), ...f}; E[q.c] = L.filter(e => e !== o).concat(x); return {ok: true, e: {id: x.id, cal: x.cal}}; }
+    if (q.a === "tasks") return {ok: true, t: TK[q.c].filter(x => !x.fin).map(x => ({...x})), lists: TL[q.c], now: Date.now()};
+    if (q.a === "taskDone") { TK[q.c].find(x => x.id === q.id).fin = q.done; return {ok: true}; }
+    if (q.a === "taskDel") { TK[q.c] = TK[q.c].filter(x => x.id !== q.id); return {ok: true}; }
+    if (q.a === "taskSave") { const x = TK[q.c].find(x => x.id === q.id); if (x) Object.assign(x, q.f, {rev: String(n++)}); else TK[q.c].push({id: "t" + n++, l: q.l || (TL[q.c][0] || {id: ""}).id, mine: 1, can: 1, rev: "1", ...q.f}); return {ok: true}; }
     return {ok: false, err: "bad"};
   };
 })();

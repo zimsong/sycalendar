@@ -153,3 +153,23 @@ fieldset input{margin-top:5px}
 .e .wh{font-weight:700}
 .g i .f{background:var(--sub)!important;opacity:.35}
 @media(prefers-reduced-motion:reduce){#pull.spin svg{animation:none}}
+/* 할 일 */
+.tb{margin-top:16px;padding-top:4px;border-top:1px solid var(--line)}
+.dt+.tb{margin-top:0}
+.th{display:flex;align-items:center;gap:4px}.th .sh{flex:1;margin:0}.th button{font-size:14px;font-weight:700;color:var(--d);padding:0 10px}
+.tk{display:flex;align-items:stretch;margin-top:6px;border-radius:18px;border:1.5px solid var(--t);background:#fff}
+.tk .ox{flex:none;width:50px;min-height:50px;display:grid;place-items:center}
+.ox i{width:26px;height:26px;border-radius:50%;border:2px solid var(--k);display:grid;place-items:center;color:transparent}.ox svg{width:16px;height:16px}
+.ox[aria-pressed=true] i{background:var(--k);color:var(--onk)}
+.tx{flex:1;text-align:start;white-space:normal;padding:10px 14px 10px 0;line-height:1.35}.tx:first-child{padding-inline-start:16px}
+.tx span{display:block;font-size:16px;font-weight:700}.tx small{display:block;font-size:14px;color:var(--sub);margin-top:1px}
+.lt .tx small{color:var(--bad);font-weight:600}
+.dn .tx span{text-decoration:line-through;color:var(--sub);font-weight:600}
+.tb .more{color:var(--sub);text-decoration:underline;font-size:14px}
+.tl{margin:6px 2px 0;font-size:15px}.tl button{font-weight:800;color:var(--d);text-decoration:underline;padding:0 10px}
+#dkg{margin:12px 0 4px;width:max-content}#dkg button{min-height:42px}
+#dkl h3{margin:18px 0 0;font-size:15px;font-weight:800;color:var(--d)}
+#dke:empty{display:none}
+.stick{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom,0px));background:var(--sheet);padding:10px 0;margin-bottom:-10px}
+textarea{display:block;width:100%;margin-top:5px;border:1.5px solid var(--edge);border-radius:16px;padding:10px 12px;background:var(--sheet);font:inherit;font-size:16px;font-weight:400;color:inherit;resize:vertical}
+#terr{color:var(--bad);font-weight:600;margin:12px 0 0}

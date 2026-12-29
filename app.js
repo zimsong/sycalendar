@@ -31,6 +31,7 @@ const MSG = {
   net: "연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.", busy: "지금은 응답이 늦어요. 잠시 뒤 다시 해 주세요.", fail: "연결 프로그램에서 문제가 생겼어요. 잠시 뒤 다시 해 주세요.",
   taskLogin: "할 일도 보려면 네이버웍스에 한 번 더 로그인해 주세요.", worksLogin: "네이버웍스에 로그인해야 TMCK 일정을 볼 수 있어요.", worksKey: "네이버웍스 연결값이 아직 들어 있지 않아요.", worksState: "로그인 확인 시간이 지났어요. 다시 로그인해 주세요.",
   conflict: "다른 곳에서 먼저 바뀐 일정이에요. 새로 불러왔으니 확인하고 다시 고쳐 주세요.", gone: "이미 지워진 일정이에요. 새로 불러왔어요.", perm: "이 캘린더는 고칠 권한이 없어요.", refused: "원래 캘린더가 저장을 받아 주지 않았어요. 내용을 확인해 주세요.", bad: "내용을 다시 확인해 주세요.",
+  mailLogin: "메일 읽기를 아직 허용하지 않으셨어요.", mailPerm: "네이버웍스가 메일 읽기를 허락하지 않았어요. 앱 권한에 mail.read가 있는지 확인해 주세요.", mailBox: "받은메일함을 찾지 못했어요.",
   repeat: "반복 일정이라 여기서는 고칠 수 없어요.", file: "첨부 파일이 있는 일정이라 여기서는 고칠 수 없어요.", pairOld: "연결 번호가 지났거나 이미 쓰였어요. 번호를 새로 만들어 주세요.", pairBad: "연결 번호가 맞지 않아요."};
 const say = e => MSG[e && e.message] || MSG.fail, no = c => { throw new Error(c); };
 async function api(q) {
@@ -111,6 +112,7 @@ function status() {
 const LK = '<svg class="lk" viewBox="0 0 16 16" aria-label="비공개"><path d="M8 1a4 4 0 0 0-4 4v2H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-1V5a4 4 0 0 0-4-4Zm-2 6V5a2 2 0 1 1 4 0v2Z"/></svg>';
 const IC = {list: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h3M1 8h3M1 13h3M7 3h8M7 8h8M7 13h8" stroke="currentColor" stroke-width="2" fill="none"/></svg>', grid: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1.5h14M1 14.5h14" stroke="currentColor" stroke-width="1.6"/><path d="M2 4h6v5H2zM9.5 6H14v6H9.5z" fill="currentColor"/></svg>'};
 const AR = d => `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${d < 0 ? "M12.5 4 6.5 10l6 6" : "M7.5 4l6 6-6 6"}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ENV = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 6h17v12.500h-17zM4 6.500l8 6.500 8-6.500"/></svg>';
 const name = e => (e.x ? LK : "") + esc(e.t);
 const who = (e, k) => (e.w || [e.cal]).map(i => (C[k].cals.find(c => c.id === i) || {}).n).filter(Boolean);
 const row = (e, k) => {
@@ -169,7 +171,7 @@ function notice(v) {
   const c = C[v.k]; let t = "", b = "다시", f = "retry";
   if (c.err) { t = say({message: c.err}); if (c.err === "worksLogin" || c.err === "worksState") { b = "로그인"; f = "works"; } }
   else if (c.warn.length) t = c.warn.join(", ") + " 캘린더는 읽지 못했어요.";
-  return t ? `<div class="bn" role="alert"><span>${esc(t)}</span><button type="button" data-fix="${f}">${b}</button></div>` : "";
+  return (t ? `<div class="bn" role="alert"><span>${esc(t)}</span><button type="button" data-fix="${f}">${b}</button></div>` : "") + (v.two ? `<button type="button" class="ml" id="ml-${v.k}" data-mail="1">${ENV}<span>메일 요약</span>${AR(1)}</button>` : "");
 }
 $("nav").innerHTML = V.map((v, i) => `<button type="button" role="tab" id="tab-${v.k}" data-v="${i}" aria-controls="p-${v.k}">${v.n}</button>`).join("");
 $("sw").innerHTML = V.map(v => `<section class="p" role="tabpanel" id="p-${v.k}" aria-labelledby="tab-${v.k}"><div class="nb"></div><div class="m"></div><div class="a"></div></section>`).join("");
@@ -195,7 +197,7 @@ const pick = d => { S.sel = d; S.m = mon(d); };
 $("tz").onclick = () => { const t = S.sel === today(); S.tz = S.tz === "kst" ? "van" : "kst"; ls.set("tz", S.tz); if (t) pick(today()); draw(); refresh(6e5); };
 $("sw").onclick = e => {
   const b = e.target.closest("button"); if (!b) return; const q = b.dataset;
-  if (q.tk) finishT(+q.tk); else if (q.te) viewT(+q.te); else if (q.tall) openT(); else if (q.tadd) formT();
+  if (q.mail) openM(); else if (q.tk) finishT(+q.tk); else if (q.te) viewT(+q.te); else if (q.tall) openT(); else if (q.tadd) formT();
   else if (q.d) { pick(+q.d); draw(); for (const a of document.querySelectorAll(".a")) a.scrollTop = 0; refresh(6e5); }
   else if (q.mode) { S.mode = q.mode; ls.set("mode", S.mode); draw(); }
   else if (q.ad) { S.ad = S.ad ? 0 : 1; draw(); }
@@ -355,13 +357,38 @@ $("t-no").onclick = () => $("dt").close(); $("dkx").onclick = () => $("dk").clos
 $("dk").addEventListener("close", () => { tk = ""; });
 $("dk").addEventListener("click", e => { if (e.target === $("dk")) return $("dk").close(); const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (Object.keys(q).length) $("dke").textContent = ""; if (q.by) { ls.set("by", {...ls.get("by"), [tk]: q.by}); drawT(); } if (q.tnew) formT(null, q.tnew); if (q.fold) { const F = ls.get("fold") || {}; if (F[q.fold]) delete F[q.fold]; else F[q.fold] = 1; ls.set("fold", F); drawT(); const b = [...$("dkl").querySelectorAll("[data-fold]")].find(b => b.dataset.fold === q.fold); if (b) b.focus(); } if (q.tk) finishT(+q.tk); else if (q.te) viewT(+q.te); else if (q.tg) { tg = +q.tg; drawT(); } });
 
+/* ---------- 메일 요약 ---------- */
+// 열 때마다 목록만 새로 읽는다. 휴대폰에도 남기지 않고, 창을 닫으면 지운다
+let ML = {h: 24, r: null, err: "", on: 0, n: 0, all: {}};
+function openM(h) { ML = {...ML, h: h || ML.h, r: null, err: "", all: {}}; if (!$("dm").open) $("dm").showModal(); $("dm").scrollTop = 0; loadM(); }
+async function loadM() {
+  const n = ++ML.n; ML.on = 1; ML.err = ""; drawM(); let r = null, err = "";
+  try { r = await api({a: "mail", hours: ML.h}); } catch (e) { err = e.message; }
+  if (n !== ML.n || !$("dm").open) return; ML.on = 0; ML.err = err; if (r) ML.r = r; drawM();
+}
+function drawM() {
+  const r = ML.r, at = u => (dayOf(u) === today() ? "" : md(dayOf(u)) + " ") + aps(u), few = 6;
+  $("dmg").innerHTML = [[24, "하루"], [72, "3일"], [168, "7일"]].map(([h, n]) => `<button type="button" data-h="${h}" aria-pressed="${ML.h === h}">${n}</button>`).join("");
+  $("dmr").disabled = !!ML.on; $("dmr").hidden = ML.err === "mailLogin";
+  if (ML.err === "mailLogin") { $("dme").textContent = "보낸 사람과 제목만 읽어요. 메일을 열거나 옮기거나 지우지 않아요."; $("dml").innerHTML = `<div class="bx1"><button type="button" data-mlogin="1">네이버웍스에서 메일 읽기 허용하기</button></div>`; return; }
+  $("dme").textContent = ML.on ? "메일 목록을 읽는 중이에요." : ML.err ? say({message: ML.err}) : [`${at(r.from)}부터 온 메일이에요.`, r.skip ? `${r.skipN} ${r.skip}통은 뺐어요.` : "", r.warn.length ? `${r.warn.join(", ")} 메일함은 읽지 못했어요.` : "", r.cut ? "메일이 많아서 일부만 읽었어요." : ""].filter(Boolean).join(" ");
+  if (!r) { $("dml").innerHTML = ""; return; }
+  $("dml").innerHTML = r.groups.map((g, i) => {
+    const A = r.m.filter(x => x.g === i), L = ML.all[i] || A.length <= few + 1 ? A : A.slice(0, few); if (!A.length) return "";
+    return `<h3>${esc(g)} ${A.length}</h3>` + L.map(x => `<div class="mr ${x.u ? "un" : ""}"><span>${esc(x.t || "제목 없음")}</span><small>${esc(x.w || "보낸 사람 없음")}, ${at(x.s)}${x.u ? ", <b>안 읽음</b>" : ""}${x.k ? `, <b class="ck1">확인 필요</b>` : ""}</small></div>`).join("") + (A.length > L.length ? `<button type="button" class="more" data-mall="${i}">${A.length - L.length}통 더 보기</button>` : "");
+  }).join("") || (ML.on ? "" : `<p class="none">새로 온 메일이 없어요.</p>`);
+}
+$("dmx").onclick = () => $("dm").close(); $("dmr").onclick = () => loadM();
+$("dm").addEventListener("close", () => { ML.n++; ML.r = null; ML.all = {}; $("dml").innerHTML = ""; });
+$("dm").addEventListener("click", e => { if (e.target === $("dm")) return $("dm").close(); const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.h) openM(+q.h); else if (q.mall) { ML.all[q.mall] = 1; drawM(); } else if (q.mlogin) works(b, 1); });
+
 /* ---------- 네이버웍스 로그인 ---------- */
 const HOME = location.origin + location.pathname.replace(/index\.html$/, "");
-async function works(b) { if (b) b.disabled = true; try { const r = await api({a: "worksUrl", back: HOME}); if (!/^https:\/\/auth\.worksmobile\.com\//.test(r.url)) no("fail"); leave(r.url); } catch (e) { toast(say(e)); if (b) b.disabled = false; } }
+async function works(b, mail) { if (b) b.disabled = true; try { const r = await api({a: "worksUrl", back: HOME, ...(mail && {mail: 1})}); if (!/^https:\/\/auth\.worksmobile\.com\//.test(r.url)) no("fail"); leave(r.url); } catch (e) { toast(say(e)); if (b) b.disabled = false; } }
 const leave = u => (window.goTo || (x => location.assign(x)))(u);
 const back = new URLSearchParams(location.search);
 if (back.has("code") || back.has("error")) { ss.set("oauth", JSON.stringify({code: back.get("code"), state: back.get("state")})); history.replaceState(null, "", HOME); }
-async function finish() { const o = JSON.parse(ss.get("oauth") || "null"); ss.set("oauth", null); if (!o) return; if (!o.code) return toast("네이버웍스 로그인이 취소됐어요."); try { await api({a: "worksCode", ...o}); toast("네이버웍스를 연결했어요."); } catch (e) { toast(say(e)); } }
+async function finish() { const o = JSON.parse(ss.get("oauth") || "null"); ss.set("oauth", null); if (!o) return; if (!o.code) return toast("네이버웍스 로그인이 취소됐어요."); try { const r = await api({a: "worksCode", ...o}); if (r.mail) { go(V.findIndex(v => v.two), 1); openM(); } else toast("네이버웍스를 연결했어요."); } catch (e) { toast(say(e)); } }
 
 /* ---------- 설정 ---------- */
 let ask = null; addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; });
@@ -371,7 +398,7 @@ async function setup() {
   $("dsb").innerHTML = (L.length > 1 ? `<h3>${v.n} 화면에 보일 캘린더</h3>` + L.map(c => `<label class="ck"><input type="checkbox" data-c="${esc(c.id)}"${c.on ? " checked" : ""}>${esc(c.n)}</label>`).join("") : "")
     + `<h3>앱</h3>` + li("re", "일정 새로 불러오기") + (ask ? li("in", "홈 화면에 앱으로 설치") : "")
     + (DEMO ? li("end", "둘러보기 끝내기") : (ls.get("finger") ? li("nof", "지문으로 열기 끄기") : await Vault.canFinger() ? li("fin", "지문으로 열기 켜기") : "") + li("lock", "지금 잠그기") + li("works", "네이버웍스 다시 로그인") + li("bye", "이 휴대폰 연결 끊기"))
-    + (!ask && !inApp() ? `<p class="note">브라우저 메뉴에서 홈 화면에 추가를 누르면 앱처럼 열려요.</p>` : "") + `<p class="note">TMCK 일정은 네이버웍스 서비스를 이용해 불러와요.</p>`;
+    + (!ask && !inApp() ? `<p class="note">브라우저 메뉴에서 홈 화면에 추가를 누르면 앱처럼 열려요.</p>` : "") + `<p class="note">TMCK 일정과 할 일, 메일 목록은 네이버웍스 서비스를 이용해 불러와요.</p>`;
   if (!$("ds").open) $("ds").showModal();
 }
 $("gear").onclick = setup;

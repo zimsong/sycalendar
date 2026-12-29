@@ -176,3 +176,13 @@ textarea{display:block;width:100%;margin-top:5px;border:1.5px solid var(--edge);
 .ch{display:flex;align-items:center;margin-top:12px;border-bottom:1px solid var(--line)}
 .ch .cf{flex:1;display:flex;align-items:center;gap:7px;text-align:start;white-space:normal;font-size:16px;font-weight:800;color:var(--d)}.ch .cf span{flex:0 1 auto}.ch .cf b{color:var(--sub);font-weight:700}.ch svg{flex:none}
 .ch .cp{flex:none;width:44px;display:grid;place-items:center;color:var(--d)}
+/* 메일 요약 */
+.ml{display:flex;align-items:center;gap:10px;width:calc(100% - 32px);margin:0 16px 12px;padding:0 18px;min-height:50px;border-radius:20px;background:#fff;color:var(--d);font-weight:800;text-align:start}
+.ml span{flex:1}.ml svg{flex:none}.ml b{font-weight:700;color:var(--sub);font-size:14px}
+#dml h3{margin:18px 0 0;font-size:15px;font-weight:800;color:var(--d)}
+.mr{margin-top:6px;padding:10px 16px;border-radius:18px;border:1.5px solid var(--line)}.mr.un{border-color:var(--t);background:var(--w)}
+.mr span{display:block;font-size:16px;font-weight:600;line-height:1.35}.mr.un span{font-weight:700}
+.mr small{display:block;font-size:14px;color:var(--sub);margin-top:2px}.mr small b{color:var(--d)}.mr small .ck1{color:var(--bad)}
+#dml .more{color:var(--sub);text-decoration:underline;font-size:14px}
+#dml .bx1{text-align:center;padding:18px 0 4px}#dml .bx1 button{width:100%;min-height:52px;border-radius:16px;background:var(--k);color:var(--onk);font-weight:800}
+@media(min-width:640px) and (min-height:520px){.ml{width:100%;margin:0}.bn+.ml{margin-top:12px}}

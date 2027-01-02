@@ -170,16 +170,19 @@ function month(v) {
 /* ---------- 달력: 날짜 칸에 일정 제목을 적은 한 달 ---------- */
 const WIDE = matchMedia("(min-width:640px) and (min-height:520px)"), RH = {};   // RH: 화면 높이에 맞춘 한 주의 높이
 const CHK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.500 3.500L13 4.500" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const wide = (t, fs) => [...t].reduce((n, c) => n + (c > "\u2e80" ? .87 : c === "\u200b" ? 0 : .58), 0) * fs - .04 * fs * t.length;   // 글자 폭 어림
+const wide = (t, fs) => [...t].reduce((n, c) => n + (c > "\u2e80" ? .87 : c === "\u200b" ? 0 : /[\s.,:;!'()[\]|il]/.test(c) ? .3 : .58), 0) * fs - .04 * fs * t.length;   // 글자 폭 어림
+// 칸 폭 w에서 몇 줄이 되는지. 낱말이 칸보다 길면 낱말 가운데서 끊는다(cut)
+const lines = (t, fs, w) => { let n = 1, x = 0; const P = t.split(/[ \u200b]/).map(p => wide(p, fs)); if (P.some(p => p > w)) return {n: Math.ceil(wide(t, fs) / w + .1), cut: 1}; for (const p of P) { if (x && x + .26 * fs + p > w) { n++; x = p; } else x += (x ? .26 * fs : 0) + p; } return {n}; };
 // 한 주에 적을 것. 쉬는 날, 여러 날 이어지는 일정, 종일, 시간 순, 할 일 차례
 function weekOf(v, a, cw) {
-  const L = [], fs = WIDE.matches ? 13 : 11, pad = WIDE.matches ? 16 : 8, line = (t, w) => Math.ceil(wide(t, fs) / Math.max(20, cw - w));
-  for (let i = 0; i < 7; i++) { const ho = holOn(v, a + i); ho.filter((h, j) => !j || h.s !== ho[0].s).forEach(h => L.push({a: i, b: i, c: "ho h-" + h.k, t: h.s, need: /[ \u200b]/.test(h.s) ? Math.min(2, line(h.s, 3)) : 1, o: 0})); }
+  const L = [], fs = WIDE.matches ? 13 : 11, pad = WIDE.matches ? 16 : 8, line = (t, w) => lines(t, fs, Math.max(20, cw - w));
+  const need = (t, w, one) => { const q = line(t, w); return {need: one ? 1 : Math.min(3, q.n), cut: q.cut}; };
+  for (let i = 0; i < 7; i++) { const ho = holOn(v, a + i); ho.filter((h, j) => !j || h.s !== ho[0].s).forEach(h => L.push({a: i, b: i, c: "ho h-" + h.k, t: h.s, need: /[ \u200b]/.test(h.s) ? Math.min(2, line(h.s, 3).n) : 1, o: 0})); }
   evs(v.k, S.m).filter(e => (!v.two || e.mine) && first(e) <= a + 6 && last(e) >= a).forEach(e => {
     const f = first(e), l = last(e), many = l > f, x = Math.max(f, a), z = Math.min(l, a + 6);
-    L.push({a: x - a, b: z - a, c: `${many ? "mx" : ""} ${e.x ? "pv" : ""} ${x > f ? "cl" : ""} ${z < l ? "cr" : ""}`, t: e.t, need: many ? 1 : Math.min(3, line(e.t, pad)), o: many ? 1 : e.all ? 2 : 3, k: many ? f * 1e3 - l : e.s || 0});
+    L.push({a: x - a, b: z - a, c: `${many ? "mx" : ""} ${e.x ? "pv" : ""} ${x > f ? "cl" : ""} ${z < l ? "cr" : ""}`, t: e.t, ...need(e.t, pad, many), o: many ? 1 : e.all ? 2 : 3, k: many ? f * 1e3 - l : e.s || 0});
   });
-  C[v.k].t.L.filter(x => x.mine && x.d !== null && x.d >= a && x.d <= a + 6).forEach(x => L.push({a: x.d - a, b: x.d - a, c: "tc " + (x.done ? "dn" : ""), t: x.t, i: CHK, need: Math.min(3, line(x.t, pad + fs + 2)), o: 4, k: x.done ? 1 : 0}));
+  C[v.k].t.L.filter(x => x.mine && x.d !== null && x.d >= a && x.d <= a + 6).forEach(x => L.push({a: x.d - a, b: x.d - a, c: "tc " + (x.done ? "dn" : ""), t: x.t, i: CHK, ...need(x.t, pad + fs / 2), o: 4, k: x.done ? 1 : 0}));
   return L.sort((p, q) => p.o - q.o || (p.k || 0) - (q.k || 0));
 }
 // 겹치지 않게 줄을 정하고, n줄을 넘는 것은 감춘다. 감춘 날은 마지막 줄을 "+몇 개" 자리로 비운다
@@ -190,7 +193,7 @@ function pack(L, n) {
   return more;
 }
 function full(v, rh, cw) {
-  const {s, n} = span(S.m), T = today(), {cnt, oth} = tally(v, s, n), rows = Math.max(2, Math.floor((rh - (WIDE.matches ? 31 : 25)) / (WIDE.matches ? 24 : 17))); let g = "";
+  const {s, n} = span(S.m), T = today(), {cnt, oth} = tally(v, s, n), room = rh - (WIDE.matches ? 32 : 26), rows = Math.max(2, Math.floor(room / (WIDE.matches ? 22 : 16))), u = Math.min(WIDE.matches ? 25 : 19, room / rows).toFixed(2); let g = "";
   for (let a = s; a < s + n; a += 7) {
     const L = weekOf(v, a, cw); L.forEach(x => x.h = 1); let more = pack(L, rows); const sum = m => m.reduce((p, q) => p + q, 0);
     // 자리가 남는 날은 제목을 두세 줄로 늘려 끝까지 읽히게 한다
@@ -198,15 +201,15 @@ function full(v, rh, cw) {
     more = pack(L, rows); let c = "";
     for (let d = a; d < a + 7; d++) { const ho = holOn(v, d), k = C[v.k].t.L.filter(x => x.mine && !x.done && x.d === d).length; c += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""} ${ho.length ? "h-" + ho[0].k : ""}" aria-pressed="${d === S.sel}" aria-label="${sayD(v, d, ho, cnt[d] || 0, oth[d] || 0)}${k ? `, 할 일 ${k}개` : ""}"><em>${ymd(d).getUTCDate()}</em></button>`; }
     const box = (x, r, h) => `style="--l:${x.a};--n:${x.b - x.a + 1};--r:${r};--h:${h}"`;
-    g += `<div class="wr">${c}${L.filter(x => !x.off).map(x => `<span class="c ${x.c} ${x.a === x.b && mon(a + x.a) !== S.m ? "od" : ""} ${x.h > 1 ? "ml2" : ""}" ${box(x, x.r, x.h)} aria-hidden="true">${x.i || ""}${esc(x.t)}</span>`).join("")}${more.map((k, i) => k ? `<span class="c mr1" ${box({a: i, b: i}, rows - 1, 1)} aria-hidden="true">+${k}</span>` : "").join("")}</div>`;
+    g += `<div class="wr">${c}${L.filter(x => !x.off).map(x => `<span class="c ${x.c} ${x.a === x.b && mon(a + x.a) !== S.m ? "od" : ""} ${x.h > 1 ? "ml2" : ""} ${x.cut ? "ct" : ""}" ${box(x, x.r, x.h)} aria-hidden="true">${x.i || ""}${esc(x.t)}</span>`).join("")}${more.map((k, i) => k ? `<span class="c mr1" ${box({a: i, b: i}, rows - 1, 1)} aria-hidden="true">+${k}</span>` : "").join("")}</div>`;
   }
-  return mh(v, mNav(v) + `<button type="button" class="pl" id="ad2-${v.k}" data-add="1" aria-label="일정 추가">${PLUS}</button>`) + `<div class="wn" aria-hidden="true">${[...W].map(x => `<b>${x}</b>`).join("")}</div><div class="cg" style="--rh:${rh}px">${g}</div>${holKey(v)}`;
+  return mh(v, mNav(v) + `<button type="button" class="pl" id="ad2-${v.k}" data-add="1" aria-label="일정 추가">${PLUS}</button>`) + `<div class="wn" aria-hidden="true">${[...W].map(x => `<b>${x}</b>`).join("")}</div><div class="cg" style="--rh:${rh}px;--u:${u}px">${g}</div>${holKey(v)}`;
 }
-// 한 달이 화면에 꼭 차게 한 주의 높이를 맞춘다. 화면이 너무 낮으면 한 주를 84px로 두고 아래로 밀어서 본다
+// 한 달이 화면에 꼭 차게 한 주의 높이를 맞춘다. 화면이 너무 낮으면 한 주를 78px로 두고 아래로 밀어서 본다
 function fit(v, p) {
   const m = p.children[1], wks = span(S.m).n / 7, cw = ((p.clientWidth || 384) - (WIDE.matches ? 56 : 32)) / 7, key = () => wks + "|" + p.clientHeight + "|" + p.children[0].offsetHeight; let rh = RH[key()] || 92;
   m.innerHTML = full(v, rh, cw); if (!p.clientHeight) return;
-  const top = m.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop, rest = m.offsetHeight - wks * rh, want = Math.max(84, Math.min(200, Math.floor((p.clientHeight - top - rest - parseFloat(getComputedStyle(p).paddingBottom)) / wks)));
+  const top = m.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop, rest = m.offsetHeight - wks * rh, want = Math.max(78, Math.min(200, Math.floor((p.clientHeight - top - rest - parseFloat(getComputedStyle(p).paddingBottom)) / wks)));
   if (want !== rh) m.innerHTML = full(v, want, cw); RH[key()] = want;
 }
 function day(v) {

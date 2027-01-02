@@ -2,11 +2,11 @@
 {
 const $ = i => document.getElementById(i), D = 864e5, H = 36e5, URL_ = window.CAL_URL || "";
 // two: 내 일정과 다른 사람 일정을 나눠 부르고 나눠 보여 준다
-// 캘린더를 더할 때는 아래 목록에 한 줄만 넣으면 버튼, 화면, 스와이프가 함께 늘어난다 (k 고유 이름, n 버튼 글자, src 원래 캘린더, p 색). 연결 프로그램의 SRC에도 한 줄.
+// 캘린더를 더할 때는 아래 목록에 한 줄만 넣으면 버튼, 화면, 스와이프가 함께 늘어난다 (k 고유 이름, n 버튼 글자, src 원래 캘린더, p 색, hol 쉬는 날을 보일 나라. 없으면 한국만). 연결 프로그램의 SRC에도 한 줄.
 const PV = ["--k", "--t", "--d", "--w", "--onk", "--m"];   // 색 순서: 진한 색, 카드, 글씨, 바탕, 진한 색 위 글씨, 달력 표시
 const V = [
   {k: "tmck", n: "TMCK", src: "네이버웍스", two: 1, p: ["#e81933", "#ffe0e3", "#8f0f20", "#fdf0f1", "#ffffff", "#e81933"]},
-  {k: "me", n: "개인", src: "구글 캘린더", p: ["#f58220", "#ffe6cf", "#7a3b00", "#fef4ea", "#2e1500", "#e06a00"]},
+  {k: "me", n: "개인", src: "구글 캘린더", hol: ["kr", "ca"], p: ["#f58220", "#ffe6cf", "#7a3b00", "#fef4ea", "#2e1500", "#e06a00"]},
   {k: "moh", n: "스튜디오 모흐", src: "구글 캘린더", p: ["#ffcf24", "#fff1b8", "#5f4700", "#fffae8", "#3a2c00", "#d19c00"]}];
 // 밴쿠버가 있는 BC주는 2026년 11월부터 1년 내내 UTC-7. 그 전은 여름 시간만 따로 본다
 const vanOff = u => { if (u >= Date.UTC(2026, 2, 8, 10)) return -7; const y = new Date(u).getUTCFullYear(), sun = (m, n) => { const d = new Date(Date.UTC(y, m, 1)).getUTCDay(); return Date.UTC(y, m, 1 + (7 - d) % 7 + 7 * (n - 1)); }; return u >= sun(2, 2) + 10 * H && u < sun(10, 1) + 9 * H ? -7 : -8; };
@@ -144,16 +144,21 @@ function todo(v, few) {
   return `<div class="tb"><div class="th"><h4 class="sh">할 일${open ? ` <b>${open}</b>` : ""}</h4><button type="button" id="ta-${v.k}" data-tadd="1">추가</button><button type="button" id="tv-${v.k}" data-tall="1">모두 보기${n ? ` <b>${n}</b>` : ""}</button></div>${A.map(x => tick(x, v.k, 0, 1)).join("")}${L.length > A.length ? `<button type="button" class="more" data-tall="1">${L.length - A.length}개 더 보기</button>` : ""}${T.err && !T.at ? `<p class="none">할 일을 불러오지 못했어요.</p>` : ""}</div>`;
 }
 const HH = 60;
+// 쉬는 날: 표는 holidays.js. 그 날짜에 쉬는 나라마다 {k 나라, s 짧은 이름, t 자세한 이름}. 두 나라가 같은 이름이면 달력 칸에는 한 번만 적는다
+const holOn = (v, d) => (v.hol || ["kr"]).map(k => { const x = ((window.HOL || {})[k] || {d: {}}).d[iso(d)]; return x && {k, s: x[0], t: x[1] || x[0]}; }).filter(Boolean);
+const holKey = v => (v.hol || []).length > 1 && window.HOL ? `<p class="hk">${v.hol.map(k => `<span class="h-${k}">${esc(HOL[k].n)} 쉬는 날</span>`).join("")}</p>` : "";
+const holDay = v => { const L = holOn(v, S.sel), many = (v.hol || []).length > 1; if (!L.length) return ""; const one = L.length > 1 && L.every(h => h.t === L[0].t);
+  return `<p class="hd">${(one ? [{...L[0], n: L.map(h => HOL[h.k].n).join("·")}] : L).map(h => `<span class="h-${h.k}">${many ? `${esc(h.n || HOL[h.k].n)} ` : ""}${esc(h.t)}</span>`).join("")}</p>`; };
 function month(v) {
   const L = evs(v.k, S.m), {y, mo, s, n} = span(S.m), T = today(), cnt = {}, oth = {};
   L.forEach(e => { const cn = v.two && !e.mine ? oth : cnt; for (let d = Math.max(s, first(e)); d <= Math.min(s + n - 1, last(e)); d++) cn[d] = (cn[d] || 0) + 1; });
   let g = [...W].map(x => `<b>${x}</b>`).join("");
-  for (let d = s; d < s + n; d++) { const c = cnt[d] || 0, o = oth[d] || 0; g += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""}" aria-pressed="${d === S.sel}" aria-label="${dl(d)}${got(v.k, S.m) ? (v.two ? `, 내 일정 ${c}개, 다른 사람 일정 ${o}개` : `, 일정 ${c}개`) : ""}"><em>${ymd(d).getUTCDate()}</em><i>${c ? "<s></s>".repeat(Math.min(c, 3)) : o ? '<s class="f"></s>' : ""}</i></button>`; }
-  return `<div class="mh"><h2><b>${mo + 1}월</b> <small>${y}년</small></h2><button type="button" class="now" id="now-${v.k}" data-m="0">오늘</button><button type="button" id="pv-${v.k}" data-m="-1" aria-label="이전 달">${AR(-1)}</button><button type="button" id="nx-${v.k}" data-m="1" aria-label="다음 달">${AR(1)}</button></div><div class="g">${g}</div>`;
+  for (let d = s; d < s + n; d++) { const c = cnt[d] || 0, o = oth[d] || 0, ho = holOn(v, d); g += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""} ${ho.length ? "h h-" + ho[0].k : ""}" aria-pressed="${d === S.sel}" aria-label="${dl(d)}${ho.map(h => `, ${(v.hol || []).length > 1 ? HOL[h.k].n + " " : ""}쉬는 날 ${esc(h.t)}`).join("")}${got(v.k, S.m) ? (v.two ? `, 내 일정 ${c}개, 다른 사람 일정 ${o}개` : `, 일정 ${c}개`) : ""}"><em>${ymd(d).getUTCDate()}</em><i>${c ? "<s></s>".repeat(Math.min(c, 3)) : o ? '<s class="f"></s>' : ""}</i>${ho.filter((h, i) => !i || h.s !== ho[0].s).map(h => `<span class="hn h-${h.k}">${esc(h.s)}</span>`).join("")}</button>`; }
+  return `<div class="mh"><h2><b>${mo + 1}월</b> <small>${y}년</small></h2><button type="button" class="now" id="now-${v.k}" data-m="0">오늘</button><button type="button" id="pv-${v.k}" data-m="-1" aria-label="이전 달">${AR(-1)}</button><button type="button" id="nx-${v.k}" data-m="1" aria-label="다음 달">${AR(1)}</button></div><div class="g">${g}</div>${holKey(v)}`;
 }
 function day(v) {
   const m = mon(S.sel), x = ymd(S.sel), all = evs(v.k, m).filter(e => first(e) <= S.sel && last(e) >= S.sel).sort((a, b) => (b.all | 0) - (a.all | 0) || (a.s || 0) - (b.s || 0)), A = v.two ? all.filter(e => e.mine) : all;
-  const head = `<div class="dh"><b>${x.getUTCDate()}</b><h3>${W[wd(S.sel)]}요일<small>${x.getUTCFullYear()}년 ${x.getUTCMonth() + 1}월</small></h3><div class="seg" role="group" aria-label="보기 방식">${[["list", "목록"], ["grid", "시간표"]].map(([k, n]) => `<button type="button" id="mo-${k}-${v.k}" data-mode="${k}" aria-pressed="${S.mode === k}">${IC[k]}${n}</button>`).join("")}</div></div>`;
+  const head = `<div class="dh"><b>${x.getUTCDate()}</b><h3>${W[wd(S.sel)]}요일<small>${x.getUTCFullYear()}년 ${x.getUTCMonth() + 1}월</small></h3><div class="seg" role="group" aria-label="보기 방식">${[["list", "목록"], ["grid", "시간표"]].map(([k, n]) => `<button type="button" id="mo-${k}-${v.k}" data-mode="${k}" aria-pressed="${S.mode === k}">${IC[k]}${n}</button>`).join("")}</div></div>${holDay(v)}`;
   const g = got(v.k, m), O = all.filter(e => !A.includes(e)), wait = g && g.p && !g.p[part(m, S.sel)], open = !S.shutO;
   // 다른 사람 일정은 두 보기 방식 모두 아래쪽에 목록으로 둔다
   const mineH = v.two && g ? `<h4 class="sh">내 일정${A.length ? ` <b>${A.length}</b>` : ""}</h4>` : "";

@@ -195,3 +195,15 @@ textarea{display:block;width:100%;margin-top:5px;border:1.5px solid var(--edge);
 #dxb blockquote{margin:10px 0;padding-inline-start:12px;border-inline-start:3px solid var(--line);color:var(--sub)}#dxb pre,#dxb .pw{white-space:pre-wrap;font-family:inherit;margin:0}
 #dxb a{color:var(--d);font-weight:600;text-decoration:underline}#dxb .ho,#dxb .px{font-size:14px;color:var(--sub)}#dxb s,#dxb strike,#dxb del{text-decoration:line-through}#dxb em,#dxb i{font-style:italic}
 #dxb .tw{overflow-x:auto;margin:10px 0}#dxb table{max-width:none;border-collapse:collapse;font-size:15px;line-height:1.45}#dxb td,#dxb th{border:1px solid var(--line);padding:6px 10px;text-align:start;vertical-align:top;min-width:64px;max-width:280px;overflow-wrap:break-word}#dxb th{background:var(--soft);font-weight:700}#dxb td>p,#dxb th>p{margin:0}
+/* 쉬는 날: 날짜를 빨갛게(캐나다는 파랗게) 하고 아래에 이름. 이름이 있는 주만 칸이 길어진다 */
+:root{--h-kr:#cf1029;--h-ca:#1c5cc4}
+.g{--gh:48px}
+.g button{height:auto;min-height:var(--gh);justify-content:flex-start;padding:calc((var(--gh) - 25px)/2) 0 7px}
+@media(min-width:640px) and (min-height:520px){.g{--gh:clamp(46px,8vh,68px)}}
+.h-kr{color:var(--h-kr)}.h-ca{color:var(--h-ca)}
+.g .h-kr{color:var(--h-kr)}.g .h-ca{color:var(--h-ca)}.g .h{font-weight:800}
+.hn{width:calc(100% + 4px);margin:0 -2px;font-size:11px;font-weight:700;line-height:1.2;letter-spacing:-.04em;white-space:normal;word-break:keep-all;overflow-wrap:normal}
+.g .o.h em,.g .o .hn{opacity:.6}
+.g [aria-pressed=true],.g [aria-pressed=true] .hn{color:var(--onk)}
+.hk{display:flex;gap:16px;margin:10px 6px 0;font-size:13px;font-weight:600}.hk span{display:flex;align-items:center;gap:6px}.hk span::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.hd{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.hd span{padding:5px 12px;border-radius:12px;background:#fdebed;font-size:14px;font-weight:700;line-height:1.4}.hd .h-ca{background:#e9f0fc}

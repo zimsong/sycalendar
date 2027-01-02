@@ -16,7 +16,7 @@ const ls = {get(k) { try { return JSON.parse(localStorage.getItem("cal." + k)); 
 const ss = {get(k) { try { return sessionStorage.getItem("cal." + k); } catch (e) { return null; } }, set(k, v) { try { v === null ? sessionStorage.removeItem("cal." + k) : sessionStorage.setItem("cal." + k, v); } catch (e) {} }};
 
 /* ---------- 날짜와 시각 ---------- */
-let S = {mode: ls.get("mode") === "grid" ? "grid" : "list", full: 0, ad: 0, shutO: ls.get("shutO") ? 1 : 0, tz: ls.get("tz") || (new Date().getTimezoneOffset() > 300 ? "van" : "kst"), v: 0, sel: 0, m: 0};
+let S = {mode: "cal", full: 0, ad: 0, shutO: ls.get("shutO") ? 1 : 0, tz: ls.get("tz") || (new Date().getTimezoneOffset() > 300 ? "van" : "kst"), v: 0, sel: 0, m: 0};
 if (!Z[S.tz]) S.tz = "kst";
 const off = (u, z = S.tz) => Z[z].o(u) * H, loc = (u, z) => u + off(u, z), dayOf = (u, z) => Math.floor(loc(u, z) / D);
 const real = w => { const u = w - off(w); return w - off(u); };   // 화면에 적힌 시각 → 실제 시각
@@ -110,7 +110,7 @@ function status() {
 
 /* ---------- 그리기 ---------- */
 const LK = '<svg class="lk" viewBox="0 0 16 16" aria-label="비공개"><path d="M8 1a4 4 0 0 0-4 4v2H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-1V5a4 4 0 0 0-4-4Zm-2 6V5a2 2 0 1 1 4 0v2Z"/></svg>';
-const IC = {list: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h3M1 8h3M1 13h3M7 3h8M7 8h8M7 13h8" stroke="currentColor" stroke-width="2" fill="none"/></svg>', grid: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1.5h14M1 14.5h14" stroke="currentColor" stroke-width="1.6"/><path d="M2 4h6v5H2zM9.5 6H14v6H9.5z" fill="currentColor"/></svg>'};
+const IC = {cal: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.500 3h13v11h-13zM1.500 6.500h13M6 6.500V14M10.300 6.500V14" stroke="currentColor" stroke-width="1.600" fill="none"/></svg>', grid: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1.5h14M1 14.5h14" stroke="currentColor" stroke-width="1.6"/><path d="M2 4h6v5H2zM9.5 6H14v6H9.5z" fill="currentColor"/></svg>'};
 const AR = d => `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${d < 0 ? "M12.5 4 6.5 10l6 6" : "M7.5 4l6 6-6 6"}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ENV = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 6h17v12.500h-17zM4 6.500l8 6.500 8-6.500"/></svg>';
 const name = e => (e.x ? LK : "") + esc(e.t);
@@ -119,6 +119,7 @@ const row = (e, k) => {
   const t = u => `<s>${ap(u).map(x => `<em>${x}</em>`).join("")}</s>`, far = first(e) !== last(e), sub = [far && md(first(e)) + " ~ " + md(last(e)), e.p].filter(Boolean).join(", "), W = k ? who(e, k) : [];
   return `<button class="e ${k ? "ot" : ""} ${e.x ? "pv" : ""}" type="button" data-e="${e.u}" id="e-${e.u}"><time>${e.all ? "<q>종일</q>" : t(e.s) + t(e.e)}</time><i></i><span>${name(e)}${W.length ? `<small class="wh">${esc(W.slice(0, 3).join(", ") + (W.length > 3 ? ` 외 ${W.length - 3}` : ""))}</small>` : ""}${sub ? `<small>${esc(sub)}</small>` : ""}</span></button>`;
 };
+// 보기는 두 가지: cal 달력(한 달), grid 시간표(하루). 앱을 열면 늘 달력부터
 // 겹치는 일정은 묶음마다 칸을 나눠 나란히 놓기
 function lanes(A) {
   const o = []; let g = [], end = -1, c = []; const shut = () => { g.forEach(x => x.n = c.length); g = []; c = []; };
@@ -149,22 +150,76 @@ const holOn = (v, d) => (v.hol || ["kr"]).map(k => { const x = ((window.HOL || {
 const holKey = v => (v.hol || []).length > 1 && window.HOL ? `<p class="hk">${v.hol.map(k => `<span class="h-${k}">${esc(HOL[k].n)} 쉬는 날</span>`).join("")}</p>` : "";
 const holDay = v => { const L = holOn(v, S.sel), many = (v.hol || []).length > 1; if (!L.length) return ""; const one = L.length > 1 && L.every(h => h.t === L[0].t);
   return `<p class="hd">${(one ? [{...L[0], n: L.map(h => HOL[h.k].n).join("·")}] : L).map(h => `<span class="h-${h.k}">${many ? `${esc(h.n || HOL[h.k].n)} ` : ""}${esc(h.t)}</span>`).join("")}</p>`; };
+// 날짜 하나를 읽어 주는 말. c 내 일정, o 다른 사람 일정
+const sayD = (v, d, ho, c, o) => `${dl(d)}${ho.map(h => `, ${(v.hol || []).length > 1 ? HOL[h.k].n + " " : ""}쉬는 날 ${esc(h.t)}`).join("")}${got(v.k, S.m) ? (v.two ? `, 내 일정 ${c}개, 다른 사람 일정 ${o}개` : `, 일정 ${c}개`) : ""}`;
+function tally(v, s, n) {
+  const cnt = {}, oth = {};
+  evs(v.k, S.m).forEach(e => { const cn = v.two && !e.mine ? oth : cnt; for (let d = Math.max(s, first(e)); d <= Math.min(s + n - 1, last(e)); d++) cn[d] = (cn[d] || 0) + 1; }); return {cnt, oth};
+}
+const PLUS = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>';
+const mh = (v, x) => { const {y, mo} = span(S.m); return `<div class="mh"><h2><b>${mo + 1}월</b> <small>${y}년</small></h2><button type="button" class="now" id="now-${v.k}" data-m="0">오늘</button>${x}</div>`; };
+const mNav = v => `<button type="button" class="wd" id="pv-${v.k}" data-m="-1" aria-label="이전 달">${AR(-1)}</button><button type="button" class="wd" id="nx-${v.k}" data-m="1" aria-label="다음 달">${AR(1)}</button>`;
+// 시간표 옆의 작은 달력. 휴대폰에서는 고른 날이 있는 한 주(wk)만 남기고 화살표도 한 주씩 넘긴다
 function month(v) {
-  const L = evs(v.k, S.m), {y, mo, s, n} = span(S.m), T = today(), cnt = {}, oth = {};
-  L.forEach(e => { const cn = v.two && !e.mine ? oth : cnt; for (let d = Math.max(s, first(e)); d <= Math.min(s + n - 1, last(e)); d++) cn[d] = (cn[d] || 0) + 1; });
+  const {s, n} = span(S.m), T = today(), {cnt, oth} = tally(v, s, n), at = S.sel >= s && S.sel < s + n ? S.sel : s + 7, w = at - wd(at);
   let g = [...W].map(x => `<b>${x}</b>`).join("");
-  for (let d = s; d < s + n; d++) { const c = cnt[d] || 0, o = oth[d] || 0, ho = holOn(v, d); g += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""} ${ho.length ? "h h-" + ho[0].k : ""}" aria-pressed="${d === S.sel}" aria-label="${dl(d)}${ho.map(h => `, ${(v.hol || []).length > 1 ? HOL[h.k].n + " " : ""}쉬는 날 ${esc(h.t)}`).join("")}${got(v.k, S.m) ? (v.two ? `, 내 일정 ${c}개, 다른 사람 일정 ${o}개` : `, 일정 ${c}개`) : ""}"><em>${ymd(d).getUTCDate()}</em><i>${c ? "<s></s>".repeat(Math.min(c, 3)) : o ? '<s class="f"></s>' : ""}</i>${ho.filter((h, i) => !i || h.s !== ho[0].s).map(h => `<span class="hn h-${h.k}">${esc(h.s)}</span>`).join("")}</button>`; }
-  return `<div class="mh"><h2><b>${mo + 1}월</b> <small>${y}년</small></h2><button type="button" class="now" id="now-${v.k}" data-m="0">오늘</button><button type="button" id="pv-${v.k}" data-m="-1" aria-label="이전 달">${AR(-1)}</button><button type="button" id="nx-${v.k}" data-m="1" aria-label="다음 달">${AR(1)}</button></div><div class="g">${g}</div>${holKey(v)}`;
+  for (let d = s; d < s + n; d++) { const c = cnt[d] || 0, o = oth[d] || 0, ho = holOn(v, d); g += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${d >= w && d < w + 7 ? "wk" : ""} ${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""} ${ho.length ? "h h-" + ho[0].k : ""}" aria-pressed="${d === S.sel}" aria-label="${sayD(v, d, ho, c, o)}"><em>${ymd(d).getUTCDate()}</em><i>${c ? "<s></s>".repeat(Math.min(c, 3)) : o ? '<s class="f"></s>' : ""}</i>${ho.filter((h, i) => !i || h.s !== ho[0].s).map(h => `<span class="hn h-${h.k}">${esc(h.s)}</span>`).join("")}</button>`; }
+  return mh(v, `<button type="button" class="nr" id="pw-${v.k}" data-w="-7" aria-label="이전 주">${AR(-1)}</button><button type="button" class="nr" id="nw-${v.k}" data-w="7" aria-label="다음 주">${AR(1)}</button>${mNav(v)}`) + `<div class="g">${g}</div>${holKey(v)}`;
+}
+
+/* ---------- 달력: 날짜 칸에 일정 제목을 적은 한 달 ---------- */
+const WIDE = matchMedia("(min-width:640px) and (min-height:520px)"), RH = {};   // RH: 화면 높이에 맞춘 한 주의 높이
+const CHK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.500 3.500L13 4.500" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const wide = (t, fs) => [...t].reduce((n, c) => n + (c > "\u2e80" ? .87 : c === "\u200b" ? 0 : /[\s.,:;!'()[\]|il]/.test(c) ? .3 : .58), 0) * fs - .04 * fs * t.length;   // 글자 폭 어림
+// 칸 폭 w에서 몇 줄이 되는지. 낱말이 칸보다 길면 낱말 가운데서 끊는다(cut)
+const lines = (t, fs, w) => { let n = 1, x = 0; const P = t.split(/[ \u200b]/).map(p => wide(p, fs)); if (P.some(p => p > w)) return {n: Math.ceil(wide(t, fs) / w + .1), cut: 1}; for (const p of P) { if (x && x + .26 * fs + p > w) { n++; x = p; } else x += (x ? .26 * fs : 0) + p; } return {n}; };
+// 한 주에 적을 것. 쉬는 날, 여러 날 이어지는 일정, 종일, 시간 순, 할 일 차례
+function weekOf(v, a, cw) {
+  const L = [], fs = WIDE.matches ? 13 : 11, pad = WIDE.matches ? 16 : 8, line = (t, w) => lines(t, fs, Math.max(20, cw - w));
+  const need = (t, w, one) => { const q = line(t, w); return {need: one ? 1 : Math.min(3, q.n), cut: q.cut}; };
+  for (let i = 0; i < 7; i++) { const ho = holOn(v, a + i); ho.filter((h, j) => !j || h.s !== ho[0].s).forEach(h => L.push({a: i, b: i, c: "ho h-" + h.k, t: h.s, need: /[ \u200b]/.test(h.s) ? Math.min(2, line(h.s, 3).n) : 1, o: 0})); }
+  evs(v.k, S.m).filter(e => (!v.two || e.mine) && first(e) <= a + 6 && last(e) >= a).forEach(e => {
+    const f = first(e), l = last(e), many = l > f, x = Math.max(f, a), z = Math.min(l, a + 6);
+    L.push({a: x - a, b: z - a, c: `${many ? "mx" : ""} ${e.x ? "pv" : ""} ${x > f ? "cl" : ""} ${z < l ? "cr" : ""}`, t: e.t, ...need(e.t, pad, many), o: many ? 1 : e.all ? 2 : 3, k: many ? f * 1e3 - l : e.s || 0});
+  });
+  C[v.k].t.L.filter(x => x.mine && x.d !== null && x.d >= a && x.d <= a + 6).forEach(x => L.push({a: x.d - a, b: x.d - a, c: "tc " + (x.done ? "dn" : ""), t: x.t, i: CHK, ...need(x.t, pad + fs / 2), o: 4, k: x.done ? 1 : 0}));
+  return L.sort((p, q) => p.o - q.o || (p.k || 0) - (q.k || 0));
+}
+// 겹치지 않게 줄을 정하고, n줄을 넘는 것은 감춘다. 감춘 날은 마지막 줄을 "+몇 개" 자리로 비운다
+function pack(L, n) {
+  const at = Array.from({length: 7}, () => []);
+  for (const x of L) { let r = 0; const ok = () => { for (let d = x.a; d <= x.b; d++) for (let i = 0; i < x.h; i++) if (at[d][r + i]) return false; return true; }; while (!ok()) r++; x.r = r; for (let d = x.a; d <= x.b; d++) for (let i = 0; i < x.h; i++) at[d][r + i] = 1; x.off = r + x.h > n; }
+  const more = Array(7).fill(0); for (let go = true; go;) { go = false; more.fill(0); for (const x of L) if (x.off) for (let d = x.a; d <= x.b; d++) more[d]++; for (const x of L) if (!x.off && x.r + x.h === n) for (let d = x.a; d <= x.b; d++) if (more[d]) { x.off = true; go = true; break; } }
+  return more;
+}
+function full(v, rh, cw) {
+  const {s, n} = span(S.m), T = today(), {cnt, oth} = tally(v, s, n), room = rh - (WIDE.matches ? 30 : 26), rows = Math.max(2, Math.floor(room / (WIDE.matches ? 19 : 16))), u = Math.min(WIDE.matches ? 25 : 19, room / rows).toFixed(2); let g = "";
+  for (let a = s; a < s + n; a += 7) {
+    const L = weekOf(v, a, cw); L.forEach(x => x.h = 1); let more; const shown = () => L.map(x => x.off ? 1 : 0).join("");
+    // 자리가 남는 날은 제목을 두세 줄로 늘려 끝까지 읽히게 한다
+    for (const h of [2, 3]) for (const x of L) if (x.need >= h && x.h === h - 1) { const was = (pack(L, rows), shown()); x.h = h; pack(L, rows); if (shown() !== was) x.h = h - 1; }
+    more = pack(L, rows); let c = "";
+    for (let d = a; d < a + 7; d++) { const ho = holOn(v, d), k = C[v.k].t.L.filter(x => x.mine && !x.done && x.d === d).length; c += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""} ${ho.length ? "h-" + ho[0].k : ""}" aria-pressed="${d === S.sel}" aria-label="${sayD(v, d, ho, cnt[d] || 0, oth[d] || 0)}${k ? `, 할 일 ${k}개` : ""}"><em>${ymd(d).getUTCDate()}</em></button>`; }
+    const box = (x, r, h) => `style="--l:${x.a};--n:${x.b - x.a + 1};--r:${r};--h:${h}"`;
+    g += `<div class="wr">${c}${L.filter(x => !x.off).map(x => `<span class="c ${x.c} ${x.a === x.b && mon(a + x.a) !== S.m ? "od" : ""} ${x.h > 1 ? "ml2" : ""} ${x.cut ? "ct" : ""}" ${box(x, x.r, x.h)} aria-hidden="true">${x.i ? x.i + "\u2060" : ""}${esc(x.t)}</span>`).join("")}${more.map((k, i) => k ? `<span class="c mr1" ${box({a: i, b: i}, rows - 1, 1)} aria-hidden="true">+${k}</span>` : "").join("")}</div>`;
+  }
+  return mh(v, mNav(v) + `<button type="button" class="pl" id="ad2-${v.k}" data-add="1" aria-label="일정 추가">${PLUS}</button>`) + `<div class="wn" aria-hidden="true">${[...W].map(x => `<b>${x}</b>`).join("")}</div><div class="cg" style="--rh:${rh}px;--u:${u}px">${g}</div>${holKey(v)}`;
+}
+// 한 달이 화면에 꼭 차게 한 주의 높이를 맞춘다. 화면이 너무 낮으면 한 주를 78px로 두고 아래로 밀어서 본다
+function fit(v, p) {
+  const m = p.children[1], wks = span(S.m).n / 7, cw = ((p.clientWidth || 384) - (WIDE.matches ? 56 : 32)) / 7, key = () => wks + "|" + p.clientHeight + "|" + p.children[0].offsetHeight; let rh = RH[key()] || 92;
+  m.innerHTML = full(v, rh, cw); if (!p.clientHeight) return;
+  const top = m.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop, rest = m.offsetHeight - wks * rh, want = Math.max(78, Math.min(200, Math.floor((p.clientHeight - top - rest - parseFloat(getComputedStyle(p).paddingBottom)) / wks)));
+  if (want !== rh) m.innerHTML = full(v, want, cw); RH[key()] = want;
 }
 function day(v) {
   const m = mon(S.sel), x = ymd(S.sel), all = evs(v.k, m).filter(e => first(e) <= S.sel && last(e) >= S.sel).sort((a, b) => (b.all | 0) - (a.all | 0) || (a.s || 0) - (b.s || 0)), A = v.two ? all.filter(e => e.mine) : all;
-  const head = `<div class="dh"><b>${x.getUTCDate()}</b><h3>${W[wd(S.sel)]}요일<small>${x.getUTCFullYear()}년 ${x.getUTCMonth() + 1}월</small></h3><div class="seg" role="group" aria-label="보기 방식">${[["list", "목록"], ["grid", "시간표"]].map(([k, n]) => `<button type="button" id="mo-${k}-${v.k}" data-mode="${k}" aria-pressed="${S.mode === k}">${IC[k]}${n}</button>`).join("")}</div></div>${holDay(v)}`;
+  const head = `<div class="dh"><b>${x.getUTCDate()}</b><h3>${W[wd(S.sel)]}요일<small>${x.getUTCFullYear()}년 ${x.getUTCMonth() + 1}월</small></h3></div>${holDay(v)}`;
   const g = got(v.k, m), O = all.filter(e => !A.includes(e)), wait = g && g.p && !g.p[part(m, S.sel)], open = !S.shutO;
-  // 다른 사람 일정은 두 보기 방식 모두 아래쪽에 목록으로 둔다
-  const mineH = v.two && g ? `<h4 class="sh">내 일정${A.length ? ` <b>${A.length}</b>` : ""}</h4>` : "";
+  // 다른 사람 일정은 아래쪽에 목록으로 둔다
   const others = !v.two || !g ? "" : wait ? (C[v.k].err ? "" : `<p class="none ow">다른 사람 일정을 불러오는 중이에요.</p>`) : O.length ? `<button type="button" class="sh oh" id="oh-${v.k}" data-oth="1" aria-expanded="${open}">다른 사람 일정 <b>${O.length}</b><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="${open ? "M4 12.5 10 6.500l6 6" : "M4 7.500l6 6 6-6"}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${open ? O.map(e => row(e, v.k)).join("") : ""}` : "";
   const none = g ? v.two ? "이날은 내 일정이 없어요." : "이날은 일정이 없어요." : C[v.k].err ? "아직 일정을 불러오지 못했어요." : "일정을 불러오는 중이에요.";
-  if (S.mode === "list" || !g) return head + mineH + (A.length ? A.map(e => row(e)).join("") : `<p class="none">${none}</p>`) + todo(v, 5) + others;
+  if (!A.length) return `<div class="dt">${head}</div><p class="none">${none}</p>${todo(v, 5)}${others}`;
   const F = A.filter(e => e.all), P = lanes(A.filter(e => !e.all)), many = F.length > 3, sh = many && !S.ad ? F.slice(0, 2) : F;
   const h0 = S.full ? 0 : Math.min(7, ...P.map(q => Math.floor(q.a / 60))), y = q => (q / 60 - h0) * HH; let u = "";
   for (let h = h0; h <= 24; h++) u += `<u style="top:${(h - h0) * HH}px"><span>${h === h0 && h < 12 ? "오전<br>" : h === 12 || h === 18 ? "오후<br>" : ""}${h === 24 ? "자정" : (h % 12 || 12) + "시"}</span></u>`;
@@ -176,14 +231,15 @@ function notice(v) {
   const c = C[v.k]; let t = "", b = "다시", f = "retry";
   if (c.err) { t = say({message: c.err}); if (c.err === "worksLogin" || c.err === "worksState") { b = "로그인"; f = "works"; } }
   else if (c.warn.length) t = c.warn.join(", ") + " 캘린더는 읽지 못했어요.";
-  return (t ? `<div class="bn" role="alert"><span>${esc(t)}</span><button type="button" data-fix="${f}">${b}</button></div>` : "") + (v.two ? `<button type="button" class="ml" id="ml-${v.k}" data-mail="1">${ENV}<span>메일 요약</span>${AR(1)}</button>` : "");
+  const T = C[v.k].t, n = left(v.k).length;
+  return (t ? `<div class="bn" role="alert"><span>${esc(t)}</span><button type="button" data-fix="${f}">${b}</button></div>` : "") + `<div class="bar"><div class="seg" role="group" aria-label="보기 방식">${[["cal", "달력"], ["grid", "시간표"]].map(([k, n]) => `<button type="button" id="mo-${k}-${v.k}" data-mode="${k}" aria-pressed="${S.mode === k}">${IC[k]}${n}</button>`).join("")}</div>${v.two ? `<button type="button" class="ml" id="ml-${v.k}" data-mail="1">${ENV}<span>메일 요약</span></button>` : ""}${T.at ? `<button type="button" class="ml" id="tt-${v.k}" data-tall="1"><span>할 일</span>${n ? ` <b>${n}</b>` : ""}</button>` : ""}</div>`;
 }
 $("nav").innerHTML = V.map((v, i) => `<button type="button" role="tab" id="tab-${v.k}" data-v="${i}" aria-controls="p-${v.k}">${v.n}</button>`).join("");
 $("sw").innerHTML = V.map(v => `<section class="p" role="tabpanel" id="p-${v.k}" aria-labelledby="tab-${v.k}"><div class="nb"></div><div class="m"></div><div class="a"></div></section>`).join("");
 V.forEach(v => PV.forEach((x, i) => { $("p-" + v.k).style.setProperty(x, v.p[i]); $("tab-" + v.k).style.setProperty(x, v.p[i]); }));
 function draw() {
   const f = document.activeElement && document.activeElement.id;
-  V.forEach(v => { const p = $("p-" + v.k); p.dataset.mode = S.mode; p.children[0].innerHTML = notice(v); p.children[1].innerHTML = month(v); p.children[2].innerHTML = day(v); });
+  V.forEach(v => { const p = $("p-" + v.k); p.dataset.mode = S.mode; p.children[0].innerHTML = notice(v); if (S.mode === "cal") { p.children[2].innerHTML = ""; fit(v, p); } else { p.children[1].innerHTML = month(v); p.children[2].innerHTML = day(v); } }); document.body.dataset.mode = S.mode;
   $("tz").textContent = Z[S.tz].n + " 시간"; $("tz").setAttribute("aria-label", `지금 ${Z[S.tz].n} 시간으로 보는 중, 눌러서 바꾸기`);
   if (f && $(f) && f !== document.activeElement.id) $(f).focus({preventScroll: true});
 }
@@ -195,16 +251,28 @@ function mark() {
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 function go(i, quick) { i = Math.max(0, Math.min(V.length - 1, i)); $("sw").scrollTo({left: i * $("sw").clientWidth, behavior: quick || calm.matches ? "instant" : "smooth"}); if (quick) { S.v = i; mark(); } }
 $("sw").addEventListener("scroll", () => { const w = $("sw").clientWidth; if (!w) return; const i = Math.round($("sw").scrollLeft / w); if (i !== S.v && V[i]) { S.v = i; ls.set("v", i); mark(); } }, {passive: true});
-new ResizeObserver(() => $("sw").scrollTo({left: S.v * $("sw").clientWidth, behavior: "instant"})).observe($("sw"));
+new ResizeObserver(() => { $("sw").scrollTo({left: S.v * $("sw").clientWidth, behavior: "instant"}); if (S.mode === "cal" && !document.body.classList.contains("shut")) draw(); }).observe($("sw"));
 $("nav").onclick = e => { const b = e.target.closest("[data-v]"); if (b) go(+b.dataset.v); };
 document.addEventListener("keydown", e => { if (document.body.classList.contains("shut") || document.querySelector("dialog[open]") || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); go(S.v + (e.key === "ArrowRight" ? 1 : -1)); });
 const pick = d => { S.sel = d; S.m = mon(d); };
+const near = () => { if (mon(S.sel) !== S.m) pick(mon(today()) === S.m ? today() : span(S.m).s + wd(Date.UTC(span(S.m).y, span(S.m).mo, 1) / D)); };   // 보고 있는 달 안의 날짜를 고른다
+// 달력에서 시간표로 들어가면 휴대폰의 뒤로 가기로 달력에 돌아온다
+let going = 0;   // 달력 단추로 돌아와서 앱이 스스로 뒤로 가는 중
+function mode(k) {
+  if (k === S.mode) return; if (k === "grid") near(); S.mode = k; draw(); for (const a of document.querySelectorAll(".a,.p")) a.scrollTop = 0;
+  const st = history.state && history.state.day; if (going) return; if (k === "grid") { if (!st) history.pushState({day: 1}, ""); } else if (st) { going = 1; history.back(); }
+}
+if (history.state && history.state.day) history.replaceState(null, "");
+addEventListener("popstate", () => { if (going) { going = 0; if (S.mode === "grid") history.pushState({day: 1}, ""); return; } if (S.mode === "grid" && !(history.state && history.state.day)) mode("cal"); });
 $("tz").onclick = () => { const t = S.sel === today(); S.tz = S.tz === "kst" ? "van" : "kst"; ls.set("tz", S.tz); if (t) pick(today()); draw(); refresh(6e5); };
 $("sw").onclick = e => {
   const b = e.target.closest("button"); if (!b) return; const q = b.dataset;
   if (q.mail) openM(); else if (q.tk) finishT(+q.tk); else if (q.te) viewT(+q.te); else if (q.tall) openT(); else if (q.tadd) formT();
+  else if (q.d && S.mode === "cal") { pick(+q.d); mode("grid"); refresh(6e5); }
+  else if (q.add) { near(); form(); }
+  else if (q.w) { pick(S.sel + +q.w); draw(); status(); refresh(6e5); }
   else if (q.d) { pick(+q.d); draw(); for (const a of document.querySelectorAll(".a")) a.scrollTop = 0; refresh(6e5); }
-  else if (q.mode) { S.mode = q.mode; ls.set("mode", S.mode); draw(); }
+  else if (q.mode) { mode(q.mode); refresh(6e5); }
   else if (q.ad) { S.ad = S.ad ? 0 : 1; draw(); }
   else if (q.oth) { S.shutO = S.shutO ? 0 : 1; ls.set("shutO", S.shutO); draw(); }
   else if (q.full) { S.full = S.full ? 0 : 1; draw(); }
@@ -468,7 +536,7 @@ async function gate(note = "", hand) {
   if ($("gd")) $("gd").onclick = () => { DEMO = true; ss.set("demo", "1"); reset(); openApp(); };
 }
 async function openApp() {
-  if (!DEMO) await warm(); $("gate").hidden = true; document.body.classList.remove("shut"); pick(today()); S.v = Math.min(ls.get("v") | 0, V.length - 1); draw(); go(S.v, 1);
+  if (!DEMO) await warm(); $("gate").hidden = true; document.body.classList.remove("shut"); pick(today()); S.mode = "cal"; S.v = Math.min(ls.get("v") | 0, V.length - 1); draw(); go(S.v, 1);
   if (!DEMO) await finish(); await refresh(DEMO ? 0 : 3e4);
 }
 // 5분 넘게 다른 앱에 있다 오면 다시 잠근다. 돌아왔을 때 15초가 지났으면 새로 불러오고, 켜 둔 동안에는 2분마다 새로 불러온다

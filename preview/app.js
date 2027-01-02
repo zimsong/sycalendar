@@ -193,7 +193,7 @@ function pack(L, n) {
   return more;
 }
 function full(v, rh, cw) {
-  const {s, n} = span(S.m), T = today(), {cnt, oth} = tally(v, s, n), room = rh - (WIDE.matches ? 32 : 26), rows = Math.max(2, Math.floor(room / (WIDE.matches ? 22 : 16))), u = Math.min(WIDE.matches ? 25 : 19, room / rows).toFixed(2); let g = "";
+  const {s, n} = span(S.m), T = today(), {cnt, oth} = tally(v, s, n), room = rh - (WIDE.matches ? 30 : 26), rows = Math.max(2, Math.floor(room / (WIDE.matches ? 19 : 16))), u = Math.min(WIDE.matches ? 25 : 19, room / rows).toFixed(2); let g = "";
   for (let a = s; a < s + n; a += 7) {
     const L = weekOf(v, a, cw); L.forEach(x => x.h = 1); let more; const shown = () => L.map(x => x.off ? 1 : 0).join("");
     // 자리가 남는 날은 제목을 두세 줄로 늘려 끝까지 읽히게 한다

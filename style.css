@@ -187,7 +187,7 @@ textarea{display:block;width:100%;margin-top:5px;border:1.5px solid var(--edge);
 #dml .bx1{text-align:center;padding:18px 0 4px}#dml .bx1 button{width:100%;min-height:52px;border-radius:16px;background:var(--k);color:var(--onk);font-weight:800}
 @media(min-width:640px) and (min-height:520px){.ml{width:100%;margin:0}.bn+.ml{margin-top:12px}}
 #dm,#dx{max-width:720px}
-#dx{height:92%;flex-direction:column}#dx[open]{display:flex}#dx .stick{margin-top:auto}
+#dx{height:92%;flex-direction:column}#dx[open]{display:flex}#dx>*{flex-shrink:0}#dx .stick{margin-top:auto}
 #dxt{white-space:normal}#dxh,#dxa,#dxe{margin-top:6px;white-space:pre-line}#dxh:empty,#dxa:empty,#dxe:empty{display:none}
 #dxb{margin:16px 0 20px;padding-top:16px;border-top:1px solid var(--line);font-size:16px;line-height:1.6;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}#dxb:empty{display:none}
 #dxb *{max-width:100%}#dxb p{margin:0 0 10px}#dxb h1,#dxb h2,#dxb h3,#dxb h4,#dxb h5,#dxb h6{margin:14px 0 6px;font-size:18px;line-height:1.4;font-weight:700;color:inherit}

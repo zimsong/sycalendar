@@ -372,7 +372,7 @@ function drawM() {
   $("dmg").innerHTML = [[24, "하루"], [72, "3일"], [168, "7일"]].map(([h, n]) => `<button type="button" data-h="${h}" aria-pressed="${ML.h === h}">${n}</button>`).join("");
   $("dmr").disabled = !!ML.on; $("dmr").hidden = ML.err === "mailLogin";
   if (ML.err === "mailLogin") { $("dme").textContent = "메일 목록과, 누르신 메일의 내용만 읽어요. 옮기거나 지우거나 답장하지 않아요."; $("dml").innerHTML = `<div class="bx1"><button type="button" data-mlogin="1">네이버웍스에서 메일 읽기 허용하기</button></div>`; return; }
-  $("dme").textContent = ML.on ? "메일 목록을 읽는 중이에요." : ML.err ? say({message: ML.err}) : [`${at(r.from)}부터 온 메일이에요.`, r.skip ? `${r.skipN} ${r.skip}통은 뺐어요.` : "", r.warn.length ? `${r.warn.join(", ")} 메일함은 읽지 못했어요.` : "", r.cut ? "메일이 많아서 일부만 읽었어요." : ""].filter(Boolean).join(" ");
+  $("dme").textContent = ML.on ? "메일 목록을 읽는 중이에요." : ML.err ? say({message: ML.err}) : [`${at(r.from)}부터 온 메일이에요.`, r.skip ? `${r.skipN} ${r.skip}통은 뺐어요.` : "", r.warn.length ? `${r.warn.join(", ")} 메일함은 읽지 못했어요.` : "", r.cut ? "메일이 많아서 일부만 읽었어요." : "", r.m.length ? "누르면 내용이 보여요." : ""].filter(Boolean).join(" ");
   if (!r) { $("dml").innerHTML = ""; return; }
   $("dml").innerHTML = r.groups.map((g, i) => {
     const A = r.m.filter(x => x.g === i), L = ML.all[i] || A.length <= few + 1 ? A : A.slice(0, few); if (!A.length) return "";

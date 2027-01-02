@@ -202,7 +202,7 @@ textarea{display:block;width:100%;margin-top:5px;border:1.5px solid var(--edge);
 @media(min-width:640px) and (min-height:520px){.g{--gh:clamp(46px,8vh,68px)}}
 .h-kr{color:var(--h-kr)}.h-ca{color:var(--h-ca)}
 .g .h-kr{color:var(--h-kr)}.g .h-ca{color:var(--h-ca)}.g .h{font-weight:800}
-.hn{width:calc(100% + 4px);margin:0 -2px;font-size:11px;font-weight:700;line-height:1.2;letter-spacing:-.04em;white-space:normal;word-break:keep-all;overflow-wrap:normal}
+.hn{width:100%;font-size:11px;font-weight:700;line-height:1.2;letter-spacing:-.04em;white-space:normal;word-break:keep-all;overflow-wrap:normal}
 .g .o.h em,.g .o .hn{opacity:.6}
 .g [aria-pressed=true],.g [aria-pressed=true] .hn{color:var(--onk)}
 .hk{display:flex;gap:16px;margin:10px 6px 0;font-size:13px;font-weight:600}.hk span{display:flex;align-items:center;gap:6px}.hk span::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}

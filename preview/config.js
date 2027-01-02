@@ -1,1 +1,0 @@
-window.CAL_URL = "";

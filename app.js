@@ -2,7 +2,7 @@
 {
 const $ = i => document.getElementById(i), D = 864e5, H = 36e5, URL_ = window.CAL_URL || "";
 // two: 내 일정과 다른 사람 일정을 나눠 부르고 나눠 보여 준다
-// 캘린더를 더할 때는 아래 목록에 한 줄만 넣으면 버튼, 화면, 스와이프가 함께 늘어난다 (k 고유 이름, n 버튼 글자, src 원래 캘린더, p 색, hol 쉬는 날을 보일 나라. 없으면 한국만). 연결 프로그램의 SRC에도 한 줄.
+// 캘린더를 더할 때는 아래 목록에 한 줄만 넣으면 버튼과 화면이 함께 늘어난다 (k 고유 이름, n 버튼 글자, src 원래 캘린더, p 색, hol 쉬는 날을 보일 나라. 없으면 한국만). 연결 프로그램의 SRC에도 한 줄.
 const PV = ["--k", "--t", "--d", "--w", "--onk", "--m"];   // 색 순서: 진한 색, 카드, 글씨, 바탕, 진한 색 위 글씨, 달력 표시
 const V = [
   {k: "tmck", n: "TMCK", src: "네이버웍스", two: 1, p: ["#e81933", "#ffe0e3", "#8f0f20", "#fdf0f1", "#ffffff", "#e81933"]},
@@ -205,11 +205,12 @@ function full(v, rh, cw) {
   }
   return mh(v, mNav(v) + `<button type="button" class="pl" id="ad2-${v.k}" data-add="1" aria-label="일정 추가">${PLUS}</button>`) + `<div class="wn" aria-hidden="true">${[...W].map(x => `<b>${x}</b>`).join("")}</div><div class="cg" style="--rh:${rh}px;--u:${u}px">${g}</div>${holKey(v)}`;
 }
-// 한 달이 화면에 꼭 차게 한 주의 높이를 맞춘다. 화면이 너무 낮으면 한 주를 78px로 두고 아래로 밀어서 본다
+// 한 달이 화면에 꼭 차게 한 주의 높이를 맞춘다. 화면이 너무 낮으면 한 주를 78px로 두고 위아래로 움직여 본다
+const high = (room, wks) => Math.max(78, Math.min(200, Math.floor(room / wks)));
 function fit(v, p) {
   const m = p.children[1], wks = span(S.m).n / 7, cw = ((p.clientWidth || 384) - (WIDE.matches ? 56 : 32)) / 7, key = () => wks + "|" + p.clientHeight + "|" + p.children[0].offsetHeight; let rh = RH[key()] || 92;
-  m.innerHTML = full(v, rh, cw); if (!p.clientHeight) return;
-  const top = m.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop, rest = m.offsetHeight - wks * rh, want = Math.max(78, Math.min(200, Math.floor((p.clientHeight - top - rest - parseFloat(getComputedStyle(p).paddingBottom)) / wks)));
+  m.innerHTML = full(v, rh, cw); if (!p.clientHeight) return; RH.cw = cw;
+  const top = m.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop, rest = m.offsetHeight - wks * rh, want = high(RH.room = p.clientHeight - top - rest - parseFloat(getComputedStyle(p).paddingBottom), wks);
   if (want !== rh) m.innerHTML = full(v, want, cw); RH[key()] = want;
 }
 function day(v) {
@@ -245,16 +246,19 @@ function draw() {
 }
 function mark() {
   const v = V[S.v], root = document.documentElement.style; PV.forEach((x, i) => root.setProperty(x, v.p[i])); document.querySelector("meta[name=theme-color]").content = v.p[3];
-  V.forEach((x, i) => { $("tab-" + x.k).setAttribute("aria-selected", i === S.v); $("p-" + x.k).inert = i !== S.v; });
+  V.forEach((x, i) => { $("tab-" + x.k).setAttribute("aria-selected", i === S.v); $("p-" + x.k).inert = $("p-" + x.k).hidden = i !== S.v; });
   const n = $("nav"), b = $("tab-" + v.k); n.scrollLeft = b.offsetLeft - n.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; status();
 }
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
-function go(i, quick) { i = Math.max(0, Math.min(V.length - 1, i)); $("sw").scrollTo({left: i * $("sw").clientWidth, behavior: quick || calm.matches ? "instant" : "smooth"}); if (quick) { S.v = i; mark(); } }
-$("sw").addEventListener("scroll", () => { const w = $("sw").clientWidth; if (!w) return; const i = Math.round($("sw").scrollLeft / w); if (i !== S.v && V[i]) { S.v = i; ls.set("v", i); mark(); } }, {passive: true});
-new ResizeObserver(() => { $("sw").scrollTo({left: S.v * $("sw").clientWidth, behavior: "instant"}); if (S.mode === "cal" && !document.body.classList.contains("shut")) draw(); }).observe($("sw"));
-$("nav").onclick = e => { const b = e.target.closest("[data-v]"); if (b) go(+b.dataset.v); };
-document.addEventListener("keydown", e => { if (document.body.classList.contains("shut") || document.querySelector("dialog[open]") || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); go(S.v + (e.key === "ArrowRight" ? 1 : -1)); });
+// 캘린더는 위의 이름을 눌러서만 바꾼다. 보고 있던 달과 날짜는 그대로 둔다
+function go(i) { S.v = Math.max(0, Math.min(V.length - 1, i)); ls.set("v", S.v); mark(); draw(); }
+new ResizeObserver(() => { if (S.mode === "cal" && !document.body.classList.contains("shut")) draw(); }).observe($("sw"));
+$("nav").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { go(+b.dataset.v); refresh(6e5); } };
+document.addEventListener("keydown", e => { if (document.body.classList.contains("shut") || document.querySelector("dialog[open]") || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault(); move(S.mode === "cal" ? "m" : "d", e.key === "ArrowRight" ? 1 : -1); });
 const pick = d => { S.sel = d; S.m = mon(d); };
+// 넘기는 단위: m 한 달, w 한 주, d 하루
+const step = (k, n) => { if (k === "m") S.m += n; else pick(S.sel + n * (k === "w" ? 7 : 1)); };
+const move = (k, n) => { step(k, n); draw(); status(); refresh(6e5); };
 const near = () => { if (mon(S.sel) !== S.m) pick(mon(today()) === S.m ? today() : span(S.m).s + wd(Date.UTC(span(S.m).y, span(S.m).mo, 1) / D)); };   // 보고 있는 달 안의 날짜를 고른다
 // 달력에서 시간표로 들어가면 휴대폰의 뒤로 가기로 달력에 돌아온다
 let going = 0;   // 달력 단추로 돌아와서 앱이 스스로 뒤로 가는 중
@@ -270,7 +274,7 @@ $("sw").onclick = e => {
   if (q.mail) openM(); else if (q.tk) finishT(+q.tk); else if (q.te) viewT(+q.te); else if (q.tall) openT(); else if (q.tadd) formT();
   else if (q.d && S.mode === "cal") { pick(+q.d); mode("grid"); refresh(6e5); }
   else if (q.add) { near(); form(); }
-  else if (q.w) { pick(S.sel + +q.w); draw(); status(); refresh(6e5); }
+  else if (q.w) move("w", Math.sign(q.w));
   else if (q.d) { pick(+q.d); draw(); for (const a of document.querySelectorAll(".a")) a.scrollTop = 0; refresh(6e5); }
   else if (q.mode) { mode(q.mode); refresh(6e5); }
   else if (q.ad) { S.ad = S.ad ? 0 : 1; draw(); }
@@ -299,6 +303,42 @@ const letgo = async e => {
   P.busy = 1; hang(FULL, 1); PL.classList.add("spin"); const bad = await again(); P.busy = 0; hang(0, 1); if (!bad) toast("새로 불러왔어요.");
 };
 $("sw").addEventListener("touchend", letgo); $("sw").addEventListener("touchcancel", letgo);
+
+/* ---------- 좌우로 밀기: 달력은 달, 시간표는 날 ---------- */
+// 손가락을 따라 옆 달(날)이 이어져 나온다. 시간표 위의 작은 달력을 밀면 그 화살표와 같은 단위(휴대폰 한 주, 넓은 화면 한 달)로 넘어간다
+const HX = {on: 0, x: 0, y: 0, dx: 0, t: 0, k: "", el: null, p: null, g: {}, end: 0, off: null};
+function beside(n) {   // 옆에 이어 붙일 달(날). 넓은 화면의 시간표는 옆에 작은 달력이 있어 붙이지 않는다
+  const {p, el, k} = HX; if (HX.g[n] || WIDE.matches && S.mode !== "cal") return; const v = V[S.v], o = [S.m, S.sel]; step(k, n);
+  const h = S.mode === "cal" ? full(v, high(RH.room || 0, span(S.m).n / 7), RH.cw || 48) : el === p.children[1] ? month(v) : day(v); [S.m, S.sel] = o;
+  const g = document.createElement("div"); g.className = el.className + " gh"; g.setAttribute("aria-hidden", "true"); g.innerHTML = h.replace(/ id="[^"]*"/g, ""); g.style.cssText = `left:${el.offsetLeft + n * p.clientWidth}px;top:${el.offsetTop}px;width:${el.offsetWidth}px`; p.append(g); HX.g[n] = g;
+}
+const drag = (x, slow) => [HX.el, HX.g[1], HX.g[-1]].forEach(e => { if (e) { e.style.transition = slow ? "transform .2s ease-out,opacity .2s" : "none"; const one = WIDE.matches && S.mode !== "cal", to = one ? Math.sign(x) * Math.min(18, Math.abs(x) * .15) : x; e.style.transform = x ? `translateX(${to}px)` : ""; if (one) e.style.opacity = x ? 1 - Math.min(.7, Math.abs(x) / 220) : ""; } });
+// 손을 떼면 새 달(날)을 바로 그려 두고 움직임만 이어 간다. 그래서 움직이는 중에 눌러도 새 달이 눌린다
+function settle(n) {   // n: 1 다음, -1 이전, 0 제자리
+  const {k, el, p, dx} = HX, one = WIDE.matches && S.mode !== "cal", far = n * (one ? 180 : p.clientWidth); HX.on = 0;
+  if (n) {
+    const old = one ? null : el.cloneNode(true), box = [el.offsetLeft, el.offsetTop, el.offsetWidth]; drag(0); tidy(); move(k, n);
+    if (calm.matches) return;
+    if (old) { old.className += " gh"; old.setAttribute("aria-hidden", "true"); [old, ...old.querySelectorAll("[id]")].forEach(x => x.removeAttribute("id")); old.style.cssText = `left:${box[0] - far}px;top:${box[1]}px;width:${box[2]}px`; p.append(old); HX.g[-n] = old; }
+    drag(one ? far : far + dx); void el.offsetWidth;
+  }
+  drag(0, 1); HX.end = setTimeout(tidy, calm.matches ? 0 : 220);
+}
+function tidy() { clearTimeout(HX.end); HX.end = 0; if (HX.el) HX.el.style.transition = HX.el.style.transform = HX.el.style.opacity = ""; Object.values(HX.g).forEach(x => x.remove()); HX.g = {}; }
+// 미는 동안 화면이 새로 그려져 처음 닿은 자리가 바뀌어도 끊기지 않게, 처음 닿은 것에서 움직임을 듣는다
+$("sw").addEventListener("touchstart", e => {
+  const t = e.touches[0], el = e.target, m = el.closest && el.closest(".m"); if (e.touches.length > 1) { if (HX.on === 2) settle(0); HX.on = 0; return; }
+  tidy(); const p = $("p-" + V[S.v].k); HX.on = P.busy ? 0 : 1; if (!HX.on) return;
+  Object.assign(HX, {x: t.clientX, y: t.clientY, dx: 0, t: Date.now(), p, k: S.mode === "cal" ? "m" : m ? WIDE.matches ? "m" : "w" : "d", el: S.mode === "cal" || m ? p.children[1] : p.children[2]});
+  const off = () => { el.removeEventListener("touchmove", slide); ["touchend", "touchcancel"].forEach(x => el.removeEventListener(x, up)); }, up = e => { off(); lift(e.type === "touchcancel"); };
+  if (HX.off) HX.off(); HX.off = off; el.addEventListener("touchmove", slide, {passive: false}); ["touchend", "touchcancel"].forEach(x => el.addEventListener(x, up));
+}, {passive: true});
+function slide(e) {
+  if (!HX.on) return; const t = e.touches[0], x = t.clientX - HX.x, y = t.clientY - HX.y;
+  if (HX.on === 1) { if (P.on === 2 || Math.abs(y) > 10 && Math.abs(y) >= Math.abs(x)) { HX.on = 0; return; } if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.2) return; HX.on = 2; P.on = 0; HX.x += Math.sign(x) * 12; }
+  if (e.cancelable) e.preventDefault(); HX.dx = t.clientX - HX.x; if (HX.dx) beside(HX.dx < 0 ? 1 : -1); drag(HX.dx);
+}
+function lift(cut) { if (HX.on !== 2) { HX.on = 0; return; } const d = HX.dx, far = Math.abs(d), fast = far > 24 && far / Math.max(1, Date.now() - HX.t) > .35; settle(cut || !(fast || far > Math.min(110, HX.p.clientWidth * .24)) ? 0 : d < 0 ? 1 : -1); }
 
 /* ---------- 일정 보기, 더하기, 고치기 ---------- */
 const WHY = {fresh: "방금 저장한 일정이에요. 몇 초 뒤에 다시 고칠 수 있어요.", other: "다른 사람의 캘린더에 있는 일정이라 여기서는 고칠 수 없어요.", private: "비공개라서 제목이 보이지 않아요.", invite: "다른 분이 만든 일정이라 원래 캘린더에서만 고칠 수 있어요.", repeat: "반복 일정이에요. 고치거나 지우는 건 네이버웍스에서 해 주세요.", file: "첨부 파일이 있는 일정이라 네이버웍스에서 고쳐 주세요.", read: "보기만 할 수 있는 캘린더예요.", special: "구글이 자동으로 넣은 일정이라 여기서는 고칠 수 없어요."};
@@ -536,7 +576,7 @@ async function gate(note = "", hand) {
   if ($("gd")) $("gd").onclick = () => { DEMO = true; ss.set("demo", "1"); reset(); openApp(); };
 }
 async function openApp() {
-  if (!DEMO) await warm(); $("gate").hidden = true; document.body.classList.remove("shut"); pick(today()); S.mode = "cal"; S.v = Math.min(ls.get("v") | 0, V.length - 1); draw(); go(S.v, 1);
+  if (!DEMO) await warm(); $("gate").hidden = true; document.body.classList.remove("shut"); pick(today()); S.mode = "cal"; S.v = Math.min(ls.get("v") | 0, V.length - 1); go(S.v);
   if (!DEMO) await finish(); await refresh(DEMO ? 0 : 3e4);
 }
 // 5분 넘게 다른 앱에 있다 오면 다시 잠근다. 돌아왔을 때 15초가 지났으면 새로 불러오고, 켜 둔 동안에는 2분마다 새로 불러온다

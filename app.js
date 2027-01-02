@@ -31,7 +31,7 @@ const MSG = {
   net: "연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.", busy: "지금은 응답이 늦어요. 잠시 뒤 다시 해 주세요.", fail: "연결 프로그램에서 문제가 생겼어요. 잠시 뒤 다시 해 주세요.",
   taskLogin: "할 일도 보려면 네이버웍스에 한 번 더 로그인해 주세요.", worksLogin: "네이버웍스에 로그인해야 TMCK 일정을 볼 수 있어요.", worksKey: "네이버웍스 연결값이 아직 들어 있지 않아요.", worksState: "로그인 확인 시간이 지났어요. 다시 로그인해 주세요.",
   conflict: "다른 곳에서 먼저 바뀐 일정이에요. 새로 불러왔으니 확인하고 다시 고쳐 주세요.", gone: "이미 지워진 일정이에요. 새로 불러왔어요.", perm: "이 캘린더는 고칠 권한이 없어요.", refused: "원래 캘린더가 저장을 받아 주지 않았어요. 내용을 확인해 주세요.", bad: "내용을 다시 확인해 주세요.",
-  mailLogin: "메일 읽기를 아직 허용하지 않으셨어요.", mailPerm: "네이버웍스가 메일 읽기를 허락하지 않았어요. 앱 권한에 mail.read가 있는지 확인해 주세요.", mailBox: "받은메일함을 찾지 못했어요.",
+  mailLogin: "메일 읽기를 아직 허용하지 않으셨어요.", mailPerm: "네이버웍스가 메일 읽기를 허락하지 않았어요. 앱 권한에 mail.read가 있는지 확인해 주세요.", mailBox: "받은메일함을 찾지 못했어요.", mailGone: "지워졌거나 찾을 수 없는 메일이에요.",
   repeat: "반복 일정이라 여기서는 고칠 수 없어요.", file: "첨부 파일이 있는 일정이라 여기서는 고칠 수 없어요.", pairOld: "연결 번호가 지났거나 이미 쓰였어요. 번호를 새로 만들어 주세요.", pairBad: "연결 번호가 맞지 않아요."};
 const say = e => MSG[e && e.message] || MSG.fail, no = c => { throw new Error(c); };
 async function api(q) {
@@ -43,7 +43,7 @@ async function api(q) {
     catch (e) { no("net"); } finally { clearTimeout(t); }
   }
   if (r && r.ok) return r;
-  if (r && r.err === "auth") { wipe(); gate("이 휴대폰의 연결이 끊겨 있어요. 새 연결 번호로 다시 연결해 주세요."); }
+  if (r && r.err === "auth") { wipe(); gate("이 기기의 연결이 끊겨 있어요. 새 연결 번호로 다시 연결해 주세요."); }
   no(r && r.err || "fail");
 }
 
@@ -358,8 +358,9 @@ $("dk").addEventListener("close", () => { tk = ""; });
 $("dk").addEventListener("click", e => { if (e.target === $("dk")) return $("dk").close(); const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (Object.keys(q).length) $("dke").textContent = ""; if (q.by) { ls.set("by", {...ls.get("by"), [tk]: q.by}); drawT(); } if (q.tnew) formT(null, q.tnew); if (q.fold) { const F = ls.get("fold") || {}; if (F[q.fold]) delete F[q.fold]; else F[q.fold] = 1; ls.set("fold", F); drawT(); const b = [...$("dkl").querySelectorAll("[data-fold]")].find(b => b.dataset.fold === q.fold); if (b) b.focus(); } if (q.tk) finishT(+q.tk); else if (q.te) viewT(+q.te); else if (q.tg) { tg = +q.tg; drawT(); } });
 
 /* ---------- 메일 요약 ---------- */
-// 열 때마다 목록만 새로 읽는다. 휴대폰에도 남기지 않고, 창을 닫으면 지운다
+// 열 때마다 목록을 새로 읽고, 누른 메일만 내용을 읽는다. 기기에도 남기지 않고, 창을 닫으면 지운다
 let ML = {h: 24, r: null, err: "", on: 0, n: 0, all: {}};
+const mAt = u => (dayOf(u) === today() ? "" : md(dayOf(u)) + " ") + aps(u);
 function openM(h) { ML = {...ML, h: h || ML.h, r: null, err: "", all: {}}; if (!$("dm").open) $("dm").showModal(); $("dm").scrollTop = 0; loadM(); }
 async function loadM() {
   const n = ++ML.n; ML.on = 1; ML.err = ""; drawM(); let r = null, err = "";
@@ -367,20 +368,37 @@ async function loadM() {
   if (n !== ML.n || !$("dm").open) return; ML.on = 0; ML.err = err; if (r) ML.r = r; drawM();
 }
 function drawM() {
-  const r = ML.r, at = u => (dayOf(u) === today() ? "" : md(dayOf(u)) + " ") + aps(u), few = 6;
+  const r = ML.r, at = mAt, few = 6;
   $("dmg").innerHTML = [[24, "하루"], [72, "3일"], [168, "7일"]].map(([h, n]) => `<button type="button" data-h="${h}" aria-pressed="${ML.h === h}">${n}</button>`).join("");
   $("dmr").disabled = !!ML.on; $("dmr").hidden = ML.err === "mailLogin";
-  if (ML.err === "mailLogin") { $("dme").textContent = "보낸 사람과 제목만 읽어요. 메일을 열거나 옮기거나 지우지 않아요."; $("dml").innerHTML = `<div class="bx1"><button type="button" data-mlogin="1">네이버웍스에서 메일 읽기 허용하기</button></div>`; return; }
+  if (ML.err === "mailLogin") { $("dme").textContent = "메일 목록과, 누르신 메일의 내용만 읽어요. 옮기거나 지우거나 답장하지 않아요."; $("dml").innerHTML = `<div class="bx1"><button type="button" data-mlogin="1">네이버웍스에서 메일 읽기 허용하기</button></div>`; return; }
   $("dme").textContent = ML.on ? "메일 목록을 읽는 중이에요." : ML.err ? say({message: ML.err}) : [`${at(r.from)}부터 온 메일이에요.`, r.skip ? `${r.skipN} ${r.skip}통은 뺐어요.` : "", r.warn.length ? `${r.warn.join(", ")} 메일함은 읽지 못했어요.` : "", r.cut ? "메일이 많아서 일부만 읽었어요." : ""].filter(Boolean).join(" ");
   if (!r) { $("dml").innerHTML = ""; return; }
   $("dml").innerHTML = r.groups.map((g, i) => {
     const A = r.m.filter(x => x.g === i), L = ML.all[i] || A.length <= few + 1 ? A : A.slice(0, few); if (!A.length) return "";
-    return `<h3>${esc(g)} ${A.length}</h3>` + L.map(x => `<div class="mr ${x.u ? "un" : ""}"><span>${esc(x.t || "제목 없음")}</span><small>${esc(x.w || "보낸 사람 없음")}, ${at(x.s)}${x.u ? ", <b>안 읽음</b>" : ""}${x.k ? `, <b class="ck1">확인 필요</b>` : ""}</small></div>`).join("") + (A.length > L.length ? `<button type="button" class="more" data-mall="${i}">${A.length - L.length}통 더 보기</button>` : "");
+    return `<h3>${esc(g)} ${A.length}</h3>` + L.map(x => `<button type="button" class="mr ${x.u ? "un" : ""}" data-mo="${x.i}"><span>${esc(x.t || "제목 없음")}</span><small>${esc(x.w || "보낸 사람 없음")}, ${at(x.s)}${x.u ? ", <b>안 읽음</b>" : ""}${x.k ? `, <b class="ck1">확인 필요</b>` : ""}${x.f ? ", 첨부 있음" : ""}</small></button>`).join("") + (A.length > L.length ? `<button type="button" class="more" data-mall="${i}">${A.length - L.length}통 더 보기</button>` : "");
   }).join("") || (ML.on ? "" : `<p class="none">새로 온 메일이 없어요.</p>`);
 }
 $("dmx").onclick = () => $("dm").close(); $("dmr").onclick = () => loadM();
 $("dm").addEventListener("close", () => { ML.n++; ML.r = null; ML.all = {}; $("dml").innerHTML = ""; });
-$("dm").addEventListener("click", e => { if (e.target === $("dm")) return $("dm").close(); const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.h) openM(+q.h); else if (q.mall) { ML.all[q.mall] = 1; drawM(); } else if (q.mlogin) works(b, 1); });
+$("dm").addEventListener("click", e => { if (e.target === $("dm")) return $("dm").close(); const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.h) openM(+q.h); else if (q.mall) { ML.all[q.mall] = 1; drawM(); } else if (q.mlogin) works(b, 1); else if (q.mo) oneM(q.mo); });
+let MO = {n: 0, x: null};
+const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB";
+async function oneM(id) {
+  const x = ML.r && ML.r.m.find(m => m.i === id); if (!x) return; const n = ++MO.n; MO.x = x; let r, err = "";
+  $("dxc").textContent = ML.r.groups[x.g]; $("dxt").textContent = x.t || "제목 없음"; $("dxh").textContent = [x.w, mAt(x.s)].filter(Boolean).join(", "); $("dxa").textContent = ""; $("dxb").textContent = ""; $("dxe").textContent = "메일 내용을 읽는 중이에요.";
+  $("dx").showModal(); $("dx").scrollTop = 0; $("dx").focus();
+  try { r = await api({a: "mailOne", id}); } catch (e) { err = e.message; }
+  if (n !== MO.n || !$("dx").open) return; if (err) { $("dxe").textContent = say({message: err}); return; }
+  const list = L => L.slice(0, 5).join(", ") + (L.length > 5 ? ` 외 ${L.length - 5}명` : "");
+  $("dxt").textContent = r.t || "제목 없음"; $("dxh").textContent = [`보낸 사람: ${r.w && r.w !== r.e ? `${r.w} (${r.e})` : r.e || x.w}`, r.to.length && `받는 사람: ${list(r.to)}`, r.cc.length && `참조: ${list(r.cc)}`, mAt(r.s || x.s)].filter(Boolean).join("\n");
+  $("dxa").textContent = r.att.length ? `첨부 파일 ${r.att.length}개: ${r.att.map(a => `${a.n || "이름 없음"}${a.z ? ` (${kb(a.z)})` : ""}`).join(", ")}\n파일은 네이버웍스에서 열어 주세요.` : "";
+  const st = MailView.draw($("dxb"), r), empty = !$("dxb").textContent.trim() && !$("dxb").querySelector("img");
+  $("dxe").textContent = [empty ? "글자로 된 내용이 없는 메일이에요." : "", st.pic ? `그림 ${st.pic}개는 표시하지 않았어요.` : "", st.cut ? "내용이 길어서 앞부분만 보여 드려요." : ""].filter(Boolean).join(" ");
+}
+$("dxx").onclick = () => $("dx").close(); $("dx").addEventListener("click", e => { if (e.target === $("dx")) $("dx").close(); });
+// 안 읽은 메일을 보고 나오면 목록을 조용히 다시 읽어, 읽음 표시를 네이버웍스에 있는 그대로 보여 준다
+$("dx").addEventListener("close", () => { MO.n++; const x = MO.x; MO.x = null; for (const i of ["dxb", "dxh", "dxa", "dxt", "dxe"]) $(i).textContent = ""; if (x && x.u && $("dm").open && !ML.on) loadM(); });
 
 /* ---------- 네이버웍스 로그인 ---------- */
 const HOME = location.origin + location.pathname.replace(/index\.html$/, "");
@@ -397,7 +415,7 @@ async function setup() {
   const v = V[S.v], L = C[v.k].cals, li = (a, t) => `<button type="button" class="li" data-s="${a}">${t}</button>`;
   $("dsb").innerHTML = (L.length > 1 ? `<h3>${v.n} 화면에 보일 캘린더</h3>` + L.map(c => `<label class="ck"><input type="checkbox" data-c="${esc(c.id)}"${c.on ? " checked" : ""}>${esc(c.n)}</label>`).join("") : "")
     + `<h3>앱</h3>` + li("re", "일정 새로 불러오기") + (ask ? li("in", "홈 화면에 앱으로 설치") : "")
-    + (DEMO ? li("end", "둘러보기 끝내기") : (ls.get("finger") ? li("nof", "지문으로 열기 끄기") : await Vault.canFinger() ? li("fin", "지문으로 열기 켜기") : "") + li("lock", "지금 잠그기") + li("works", "네이버웍스 다시 로그인") + li("bye", "이 휴대폰 연결 끊기"))
+    + (DEMO ? li("end", "둘러보기 끝내기") : (ls.get("finger") ? li("nof", "지문으로 열기 끄기") : await Vault.canFinger() ? li("fin", "지문으로 열기 켜기") : "") + li("lock", "지금 잠그기") + li("works", "네이버웍스 다시 로그인") + li("bye", "이 기기 연결 끊기"))
     + (!ask && !inApp() ? `<p class="note">브라우저 메뉴에서 홈 화면에 추가를 누르면 앱처럼 열려요.</p>` : "") + `<p class="note">TMCK 일정과 할 일, 메일 목록은 네이버웍스 서비스를 이용해 불러와요.</p>`;
   if (!$("ds").open) $("ds").showModal();
 }
@@ -426,7 +444,7 @@ async function gate(note = "", hand) {
   const er = t => { $("ge").textContent = t; }, vault = ls.get("vault"), demo = `<button type="button" class="ln" id="gd">예시 일정으로 둘러보기</button>`;
   if (!vault) {
     const ready = !!URL_ && window.isSecureContext !== false;
-    G.innerHTML = head("임성윤 캘린더", ready ? "이 휴대폰을 처음 연결해요" : "아직 실제 캘린더와 연결하기 전이에요") + (ready ? `<form id="gf" novalidate><label>연결 번호 8자리<input type="text" id="gc" inputmode="numeric" autocomplete="off" maxlength="12"></label><label>앱을 열 비밀번호<input type="password" id="g1" autocomplete="new-password"></label><label>비밀번호 한 번 더<input type="password" id="g2" autocomplete="new-password"></label><p class="hint">6자 이상으로 정해 주세요. 이 휴대폰에서만 쓰여요.</p><button class="big" id="gb">연결하기</button></form>` : "") + `<p class="er" id="ge" role="alert">${esc(note)}</p>` + demo;
+    G.innerHTML = head("임성윤 캘린더", ready ? "이 기기를 처음 연결해요" : "아직 실제 캘린더와 연결하기 전이에요") + (ready ? `<form id="gf" novalidate><label>연결 번호 8자리<input type="text" id="gc" inputmode="numeric" autocomplete="off" maxlength="12"></label><label>앱을 열 비밀번호<input type="password" id="g1" autocomplete="new-password"></label><label>비밀번호 한 번 더<input type="password" id="g2" autocomplete="new-password"></label><p class="hint">6자 이상으로 정해 주세요. 이 기기에서만 쓰여요.</p><button class="big" id="gb">연결하기</button></form>` : "") + `<p class="er" id="ge" role="alert">${esc(note)}</p>` + demo;
     if (ready) $("gf").onsubmit = async e => {
       e.preventDefault(); const code = $("gc").value.replace(/\D/g, ""), p = $("g1").value.trim(); if (code.length !== 8) return er("연결 번호 8자리를 적어 주세요."); if (p.length < 6) return er("비밀번호를 6자 이상으로 정해 주세요."); if (p !== $("g2").value.trim()) return er("비밀번호 두 개가 서로 달라요.");
       const b = $("gb"); b.disabled = true; b.textContent = "연결하는 중"; er("");

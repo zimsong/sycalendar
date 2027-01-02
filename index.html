@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self';manifest-src 'self';worker-src 'self';connect-src 'self' https://script.google.com https://script.googleusercontent.com;base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data:;manifest-src 'self';worker-src 'self';connect-src 'self' https://script.google.com https://script.googleusercontent.com;base-uri 'none';form-action 'none'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <meta name="theme-color" content="#fdf0f1">
 <title>임성윤 캘린더</title>
@@ -40,6 +40,8 @@
  <div class="row"><button type="button" id="t-del">삭제</button><button type="button" id="t-no">취소</button><button class="go" id="t-save">저장</button></div></form></dialog>
 <dialog id="dm" aria-labelledby="dmt"><p class="cal">TMCK 네이버웍스</p><h2 id="dmt">메일 요약</h2><div class="sgs"><div class="seg" id="dmg" role="group" aria-label="기간"></div></div><p class="note" id="dme" role="status"></p><div id="dml"></div>
  <div class="row stick"><button type="button" id="dmr">새로 읽기</button><button type="button" class="go" id="dmx">닫기</button></div></dialog>
+<dialog id="dx" aria-labelledby="dxt"><p class="cal" id="dxc"></p><h2 id="dxt"></h2><p class="note" id="dxh"></p><p class="note" id="dxa"></p><p class="note" id="dxe" role="status"></p><div id="dxb"></div>
+ <div class="row stick"><button type="button" class="go" id="dxx">목록으로</button></div></dialog>
 <dialog id="ds" aria-labelledby="dst"><h2 id="dst">설정</h2><div id="dsb"></div><div class="row"><button type="button" class="go" id="dsx">닫기</button></div></dialog>
-<script src="config.js"></script><script src="vault.js"></script><script src="demo.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="vault.js"></script><script src="mail.js"></script><script src="demo.js"></script><script src="app.js"></script>
 </body></html>

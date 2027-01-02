@@ -312,15 +312,15 @@ function beside(n) {   // 옆에 이어 붙일 달(날). 넓은 화면의 시간
   const h = S.mode === "cal" ? full(v, high(RH.room || 0, span(S.m).n / 7), RH.cw || 48) : el === p.children[1] ? month(v) : day(v); [S.m, S.sel] = o;
   const g = document.createElement("div"); g.className = el.className + " gh"; g.setAttribute("aria-hidden", "true"); g.innerHTML = h.replace(/ id="[^"]*"/g, ""); g.style.cssText = `left:${el.offsetLeft + n * p.clientWidth}px;top:${el.offsetTop}px;width:${el.offsetWidth}px`; p.append(g); HX.g[n] = g;
 }
-const drag = (x, slow) => [HX.el, HX.g[1], HX.g[-1]].forEach(e => { if (e) { e.style.transition = slow ? "transform .2s ease-out,opacity .2s" : "none"; e.style.transform = x ? `translateX(${x}px)` : ""; if (e === HX.el && WIDE.matches && S.mode !== "cal") e.style.opacity = x ? 1 - Math.min(.8, Math.abs(x) / 300) : ""; } });
+const drag = (x, slow) => [HX.el, HX.g[1], HX.g[-1]].forEach(e => { if (e) { e.style.transition = slow ? "transform .2s ease-out,opacity .2s" : "none"; const one = WIDE.matches && S.mode !== "cal", to = one ? Math.sign(x) * Math.min(18, Math.abs(x) * .15) : x; e.style.transform = x ? `translateX(${to}px)` : ""; if (one) e.style.opacity = x ? 1 - Math.min(.7, Math.abs(x) / 220) : ""; } });
 // 손을 떼면 새 달(날)을 바로 그려 두고 움직임만 이어 간다. 그래서 움직이는 중에 눌러도 새 달이 눌린다
 function settle(n) {   // n: 1 다음, -1 이전, 0 제자리
-  const {k, el, p, dx} = HX, one = WIDE.matches && S.mode !== "cal", far = n * (one ? 90 : p.clientWidth); HX.on = 0;
+  const {k, el, p, dx} = HX, one = WIDE.matches && S.mode !== "cal", far = n * (one ? 180 : p.clientWidth); HX.on = 0;
   if (n) {
     const old = one ? null : el.cloneNode(true), box = [el.offsetLeft, el.offsetTop, el.offsetWidth]; drag(0); tidy(); move(k, n);
     if (calm.matches) return;
     if (old) { old.className += " gh"; old.setAttribute("aria-hidden", "true"); [old, ...old.querySelectorAll("[id]")].forEach(x => x.removeAttribute("id")); old.style.cssText = `left:${box[0] - far}px;top:${box[1]}px;width:${box[2]}px`; p.append(old); HX.g[-n] = old; }
-    drag(far + dx); void el.offsetWidth;
+    drag(one ? far : far + dx); void el.offsetWidth;
   }
   drag(0, 1); HX.end = setTimeout(tidy, calm.matches ? 0 : 220);
 }

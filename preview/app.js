@@ -195,9 +195,9 @@ function pack(L, n) {
 function full(v, rh, cw) {
   const {s, n} = span(S.m), T = today(), {cnt, oth} = tally(v, s, n), room = rh - (WIDE.matches ? 32 : 26), rows = Math.max(2, Math.floor(room / (WIDE.matches ? 22 : 16))), u = Math.min(WIDE.matches ? 25 : 19, room / rows).toFixed(2); let g = "";
   for (let a = s; a < s + n; a += 7) {
-    const L = weekOf(v, a, cw); L.forEach(x => x.h = 1); let more = pack(L, rows); const sum = m => m.reduce((p, q) => p + q, 0);
+    const L = weekOf(v, a, cw); L.forEach(x => x.h = 1); let more; const shown = () => L.map(x => x.off ? 1 : 0).join("");
     // 자리가 남는 날은 제목을 두세 줄로 늘려 끝까지 읽히게 한다
-    for (const h of [2, 3]) for (const x of L) if (x.need >= h && x.h === h - 1) { x.h = h; const m = pack(L, rows); if (sum(m) > sum(more)) x.h = h - 1; else more = m; }
+    for (const h of [2, 3]) for (const x of L) if (x.need >= h && x.h === h - 1) { const was = (pack(L, rows), shown()); x.h = h; pack(L, rows); if (shown() !== was) x.h = h - 1; }
     more = pack(L, rows); let c = "";
     for (let d = a; d < a + 7; d++) { const ho = holOn(v, d), k = C[v.k].t.L.filter(x => x.mine && !x.done && x.d === d).length; c += `<button type="button" id="d-${v.k}-${d}" data-d="${d}" class="${mon(d) !== S.m ? "o" : ""} ${d === T ? "t" : ""} ${ho.length ? "h-" + ho[0].k : ""}" aria-pressed="${d === S.sel}" aria-label="${sayD(v, d, ho, cnt[d] || 0, oth[d] || 0)}${k ? `, 할 일 ${k}개` : ""}"><em>${ymd(d).getUTCDate()}</em></button>`; }
     const box = (x, r, h) => `style="--l:${x.a};--n:${x.b - x.a + 1};--r:${r};--h:${h}"`;
